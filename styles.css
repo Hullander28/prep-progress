@@ -779,8 +779,29 @@ html.kb-open .fab {
   height: 5px;
   border-radius: 99px;
   background: var(--line);
-  margin: 4px auto 12px;
+  margin: 4px auto 8px;
 }
+.sheet-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  min-width: 72px;
+  padding: 8px 14px 8px 4px;
+  margin: 0 0 4px -8px;
+  border-radius: 14px;
+  color: var(--ink);
+  font-weight: 650;
+  font-size: 1.02rem;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+.sheet-back svg {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.sheet-back:active { background: var(--card-2); }
 .sheet h2 { margin: 0 0 12px; font-size: 1.2rem; letter-spacing: -0.02em; }
 
 /* Empty */

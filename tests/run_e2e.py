@@ -278,6 +278,73 @@ def run_recents_checks(page, results, prefix, screenshot=False):
         results[f"{prefix}_recent_palettes"] = True
 
 
+
+def run_back_button_checks(page, results, prefix, screenshot=False):
+    """Log Food Back button, sub-view stack, and history.popstate (hardware back)."""
+    page.evaluate("""() => {
+      const s = window.PPApp.getState();
+      s.settings = Object.assign({}, s.settings || {}, { palette: "midnight", theme: "dark" });
+      window.PPApp.setState(s);
+      window.PPApp.applyTheme();
+      window.PPApp.setDay(window.PPCalc.localISODate());
+      window.PPApp.setTab("today");
+      window.PPApp.render();
+    }""")
+    page.wait_for_selector(".fab")
+    page.locator(".fab").click()
+    page.wait_for_selector("#sheet-q")
+    page.wait_for_selector(".sheet-back")
+    assert page.locator(".sheet h2", has_text="Log a food").first.is_visible()
+    size = page.evaluate("""() => {
+      const b = document.querySelector(".sheet-back");
+      const r = b.getBoundingClientRect();
+      return { w: Math.round(r.width), h: Math.round(r.height), text: (b.textContent || "").trim() };
+    }""")
+    assert size["h"] >= 44 and size["w"] >= 44, size
+    assert "Back" in size["text"], size
+    results[f"{prefix}_back_size"] = size
+    if screenshot:
+        page.wait_for_timeout(500)
+        page.screenshot(path=str(SCREEN / "back-button.png"), full_page=False)
+
+    page.locator(".sheet-back").click()
+    page.wait_for_selector(".sheet", state="detached")
+    assert page.locator("#sheet-q").count() == 0
+
+    page.locator(".fab").click()
+    page.wait_for_selector("#sheet-q")
+    page.fill("#sheet-q", "banana")
+    page.wait_for_selector("#sheet-results [data-act='pick-food']")
+    page.locator("#sheet-results [data-act='pick-food']").first.click()
+    page.wait_for_selector("[data-act='confirm-log']")
+    page.locator(".sheet-back").click()
+    page.wait_for_selector("#sheet-q")
+    assert page.locator("#sheet-q").input_value() == "banana"
+    assert page.locator(".sheet h2", has_text="Log a food").first.is_visible()
+
+    page.locator("[data-act='open-barcode']").click()
+    page.wait_for_selector("#barcode-manual")
+    page.locator(".sheet-back").click()
+    page.wait_for_selector("#sheet-q")
+    assert page.locator("#sheet-q").input_value() == "banana"
+
+    page.locator("[data-act='open-barcode']").click()
+    page.wait_for_selector("#barcode-manual")
+    page.evaluate("() => history.back()")
+    page.wait_for_selector("#sheet-q")
+    page.evaluate("() => history.back()")
+    page.wait_for_selector(".sheet", state="detached")
+    assert page.locator(".fab").first.is_visible()
+
+    page.locator(".fab").click()
+    page.wait_for_selector("#sheet-q")
+    page.locator("[data-act='open-barcode']").click()
+    page.wait_for_selector("#barcode-manual")
+    page.evaluate("""() => document.querySelector('.backdrop[data-act="close-sheet"]').click()""")
+    page.wait_for_selector(".sheet", state="detached")
+    results[f"{prefix}_back_button"] = True
+
+
 def run_chromium(browser, url, results):
     errors = []
     context = browser.new_context(
@@ -358,6 +425,7 @@ def run_chromium(browser, url, results):
     page.locator("button.chip", has_text="All").click()
 
     run_recents_checks(page, results, "chromium", screenshot=True)
+    run_back_button_checks(page, results, "chromium", screenshot=True)
 
     page.reload(wait_until="networkidle")
     page.wait_for_function("() => window.PPApp && window.PPApp.getState().profile", timeout=15000)
@@ -609,6 +677,7 @@ def run_webkit(p, url, results):
     page.wait_for_timeout(900)
     page.screenshot(path=str(SCREEN / "recents-iphone.png"), full_page=False)
     page.evaluate("""() => document.querySelector('.backdrop[data-act="close-sheet"]').click()""")
+    run_back_button_checks(page, results, "webkit", screenshot=False)
 
     # Journal
     page.evaluate("() => window.PPApp.setTab('journal')")

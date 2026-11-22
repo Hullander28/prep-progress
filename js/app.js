@@ -71,6 +71,9 @@
   let tab = "today";
   let dayISO = C.localISODate();
   let sheet = null; // { type, ... }
+  let sheetStack = [];
+  let sheetHist = 0;
+  let ignorePop = 0;
   let toastTimer = 0;
   let toastMsg = "";
   let toastUndo = null;
@@ -953,7 +956,7 @@
   function goProfile() {
     if (tab !== "profile") lastTab = tab;
     tab = "profile";
-    sheet = null;
+    dismissSheet();
     render();
   }
   function topbar(title, sub, extra) {
@@ -1317,21 +1320,22 @@
     const mealEl = document.getElementById("s-meal");
     const meal = sheet && sheet.type === "log-food" && mealEl ? mealEl.value : r.meal || "snack";
     if (r.kind === "recipe") {
-      sheet = { type: "log-recipe", recipeId: r.recipeId, meal: meal, qty: r.servings || 1 };
+      showSheet({ type: "log-recipe", recipeId: r.recipeId, meal: meal, qty: r.servings || 1 });
     } else if (r.food) {
-      sheet = { type: "log-amount", foodId: r.food.id, meal: meal, time: nowTime(), prefillGrams: r.grams };
+      showSheet({ type: "log-amount", foodId: r.food.id, meal: meal, time: nowTime(), prefillGrams: r.grams });
     } else if (r.grams) {
       const g = Number(r.grams);
-      sheet = {
+      showSheet({
         type: "log-amount",
         foodId: null,
         meal: meal,
         time: nowTime(),
         prefillGrams: g,
         food: { id: r.foodId || "recent-" + r.key, name: r.name, kcal: (r.kcal / g) * 100, protein: (r.protein / g) * 100, carbs: (r.carbs / g) * 100, fat: (r.fat / g) * 100, portions: [] },
-      };
+      });
+    } else {
+      render();
     }
-    render();
   }
   function undoToastEntry() {
     const u = toastUndo;
@@ -2070,11 +2074,105 @@
   }
 
   /* ---------- Sheets ---------- */
+  function captureSheet() {
+    if (!sheet) return null;
+    const copy = Object.assign({}, sheet);
+    const mealEl = document.getElementById("s-meal");
+    if (mealEl) copy.meal = mealEl.value;
+    const qEl = document.getElementById("sheet-q");
+    if (qEl) copy.q = qEl.value;
+    const codeEl = document.getElementById("barcode-manual");
+    if (codeEl) copy.code = codeEl.value;
+    return copy;
+  }
+  function pushSheetHistory() {
+    try {
+      sheetHist += 1;
+      history.pushState({ ppSheet: sheetHist, ppType: sheet && sheet.type }, "", location.href);
+    } catch (err) {
+      sheetHist = Math.max(0, sheetHist - 1);
+    }
+  }
+  function dropSheetHistory() {
+    const n = sheetHist;
+    sheetHist = 0;
+    if (n > 0) {
+      ignorePop += 1;
+      try {
+        history.go(-n);
+      } catch (err) {
+        ignorePop = Math.max(0, ignorePop - 1);
+      }
+    }
+  }
+  function dismissSheet() {
+    stopBarcodeScan();
+    sheet = null;
+    sheetStack = [];
+    dropSheetHistory();
+  }
+  function openSheet(next) {
+    stopBarcodeScan();
+    sheetStack = [];
+    sheet = next;
+    if (sheetHist === 0) pushSheetHistory();
+    render();
+  }
+  function advanceSheet(next) {
+    stopBarcodeScan();
+    const prev = captureSheet();
+    if (prev) sheetStack.push(prev);
+    sheet = next;
+    pushSheetHistory();
+    render();
+  }
+  function showSheet(next) {
+    if (!next) {
+      dismissSheet();
+      render();
+      return;
+    }
+    if (sheet) advanceSheet(next);
+    else openSheet(next);
+  }
+  function goSheetBack() {
+    stopBarcodeScan();
+    if (sheetStack.length) sheet = sheetStack.pop();
+    else sheet = null;
+    render();
+  }
+  function requestSheetBack() {
+    if (sheetHist > 0) {
+      try {
+        history.back();
+        return;
+      } catch (err) {}
+    }
+    if (sheetHist > 0) sheetHist -= 1;
+    goSheetBack();
+  }
+  function onSheetPopState() {
+    if (ignorePop > 0) {
+      ignorePop -= 1;
+      return;
+    }
+    if (sheetHist > 0) sheetHist -= 1;
+    if (sheet) goSheetBack();
+  }
+  window.addEventListener("popstate", onSheetPopState);
+
+  function sheetBackBtn() {
+    return (
+      '<button type="button" class="sheet-back" data-act="sheet-back" aria-label="Back">' +
+      ICONS.back +
+      "<span>Back</span></button>"
+    );
+  }
   function renderSheet() {
     const s = sheet;
-    let inner = '<div class="sheet-handle"></div>';
+    let inner = '<div class="sheet-handle"></div>' + sheetBackBtn();
     if (s.type === "log-food") inner += sheetLogFood();
-    if (s.type === "barcode") inner += sheetBarcode();
+    else if (s.type === "barcode") inner += sheetBarcode();
     else if (s.type === "log-amount") inner += sheetLogAmount();
     else if (s.type === "edit-entry") inner += sheetEditEntry();
     else if (s.type === "food-detail") inner += sheetFoodDetail();
@@ -2626,7 +2724,7 @@
         tab = b.getAttribute("data-tab");
         lastTab = tab;
         if (tab === "journal") journalCursor = dayISO;
-        sheet = null;
+        dismissSheet();
         render();
       });
     });
@@ -2751,7 +2849,7 @@
         if (!file) return;
         try {
           const n = importUserFoods(await file.text(), file.name.toLowerCase());
-          sheet = null;
+          dismissSheet();
           toast("Imported " + n + " custom food" + (n === 1 ? "" : "s") + ".");
           tab = "foods";
           render();
@@ -2927,8 +3025,7 @@
     if (local) {
       stopBarcodeScan();
       toast("Found " + displayName(local.name));
-      sheet = { type: "log-amount", foodId: local.id, meal: (sheet && sheet.meal) || "breakfast", time: nowTime() };
-      render();
+      showSheet({ type: "log-amount", foodId: local.id, meal: (sheet && sheet.meal) || "breakfast", time: nowTime() });
       return;
     }
     if (!cat || !cat.lookupBarcode) {
@@ -2945,8 +3042,7 @@
         rememberFood(food);
         stopBarcodeScan();
         toast("Found " + displayName(food.name));
-        sheet = { type: "log-amount", foodId: food.id, meal: (sheet && sheet.meal) || "breakfast", time: nowTime() };
-        render();
+        showSheet({ type: "log-amount", foodId: food.id, meal: (sheet && sheet.meal) || "breakfast", time: nowTime() });
       })
       .catch((err) => {
         sheet = Object.assign({}, sheet, { type: "barcode", code: raw, barcodeError: (err && err.message) || "Lookup failed." });
@@ -3040,8 +3136,7 @@
         if (h < 21) return "dinner";
         return "snack";
       })();
-      sheet = { type: "log-food", meal: mealGuess, q: "" };
-      render();
+      showSheet({ type: "log-food", meal: mealGuess, q: "" });
       setTimeout(() => {
         const i = document.getElementById("sheet-q");
         if (i) i.focus();
@@ -3049,9 +3144,12 @@
       return;
     }
     if (act === "close-sheet") {
-      stopBarcodeScan();
-      sheet = null;
+      dismissSheet();
       render();
+      return;
+    }
+    if (act === "sheet-back") {
+      requestSheetBack();
       return;
     }
     if (act === "foods-filter") {
@@ -3068,8 +3166,7 @@
     }
     if (act === "open-barcode") {
       stopBarcodeScan();
-      sheet = { type: "barcode", code: "", barcodeError: "", returnTo: sheet && sheet.type === "log-food" ? "log-food" : "foods", meal: (sheet && sheet.meal) || "breakfast" };
-      render();
+      showSheet({ type: "barcode", code: "", barcodeError: "", returnTo: sheet && sheet.type === "log-food" ? "log-food" : "foods", meal: (sheet && sheet.meal) || "breakfast" });
       return;
     }
     if (act === "start-camera") {
@@ -3128,8 +3225,7 @@
       return;
     }
     if (act === "log-food") {
-      sheet = { type: "log-food", meal: el.getAttribute("data-meal") || "breakfast", q: "" };
-      render();
+      showSheet({ type: "log-food", meal: el.getAttribute("data-meal") || "breakfast", q: "" });
       return;
     }
     if (act === "recent-log") {
@@ -3158,8 +3254,7 @@
     if (act === "pick-food") {
       const mealEl = document.getElementById("s-meal");
       const meal = mealEl ? mealEl.value : (sheet && sheet.meal) || "breakfast";
-      sheet = { type: "log-amount", foodId: el.getAttribute("data-id"), meal: meal, time: nowTime() };
-      render();
+      showSheet({ type: "log-amount", foodId: el.getAttribute("data-id"), meal: meal, time: nowTime() });
       return;
     }
     if (act === "confirm-log") {
@@ -3182,13 +3277,12 @@
         time: document.getElementById("s-time").value,
         note: document.getElementById("s-note").value,
       }));
-      sheet = null;
+      dismissSheet();
       toast("Added to " + mealLabel(meal).toLowerCase() + ".");
       return;
     }
     if (act === "edit-entry") {
-      sheet = { type: "edit-entry", id: el.getAttribute("data-id"), meal: el.getAttribute("data-meal"), day: el.getAttribute("data-day") };
-      render();
+      showSheet({ type: "edit-entry", id: el.getAttribute("data-id"), meal: el.getAttribute("data-meal"), day: el.getAttribute("data-day") });
       return;
     }
     if (act === "save-entry") {
@@ -3222,7 +3316,7 @@
         e.meal = newMeal;
       }
       saveState();
-      sheet = null;
+      dismissSheet();
       toast("Entry updated.");
       return;
     }
@@ -3232,15 +3326,17 @@
         found.list.splice(found.index, 1);
         saveState();
       }
-      sheet = null;
+      dismissSheet();
       toast("Removed from the journal.");
       return;
     }
     if (act === "relog-entry") {
       const found = findEntry(sheet.day, sheet.meal, sheet.id);
-      if (found) relogEntry(found.entry, document.getElementById("s-meal") ? document.getElementById("s-meal").value : found.entry.meal, today);
-      sheet = null;
+      const mealVal = document.getElementById("s-meal") ? document.getElementById("s-meal").value : (found && found.entry.meal);
       dayISO = today;
+      dismissSheet();
+      if (found) relogEntry(found.entry, mealVal, today);
+      else render();
       return;
     }
     if (act === "relog-meal") {
@@ -3263,18 +3359,15 @@
       return;
     }
     if (act === "food-detail") {
-      sheet = { type: "food-detail", foodId: el.getAttribute("data-id") };
-      render();
+      showSheet({ type: "food-detail", foodId: el.getAttribute("data-id") });
       return;
     }
     if (act === "add-custom") {
-      sheet = { type: "add-custom" };
-      render();
+      showSheet({ type: "add-custom" });
       return;
     }
     if (act === "edit-custom") {
-      sheet = { type: "add-custom", foodId: el.getAttribute("data-id") };
-      render();
+      showSheet({ type: "add-custom", foodId: el.getAttribute("data-id") });
       return;
     }
     if (act === "save-custom") {
@@ -3302,42 +3395,37 @@
         const i = state.customFoods.findIndex((f) => f.id === sheet.foodId);
         if (i >= 0) state.customFoods[i] = Object.assign({}, state.customFoods[i], payload);
         saveState();
-        sheet = { type: "food-detail", foodId: sheet.foodId };
+        showSheet({ type: "food-detail", foodId: sheet.foodId });
         toast("Custom food updated.");
-        render();
         return;
       }
       const food = Object.assign({ id: uid("c") }, payload);
       state.customFoods.push(food);
       saveState();
-      sheet = { type: "log-amount", foodId: food.id, meal: "breakfast", time: nowTime() };
+      showSheet({ type: "log-amount", foodId: food.id, meal: "breakfast", time: nowTime() });
       toast("Saved to your foods.");
-      render();
       return;
     }
     if (act === "delete-custom") {
       const id = el.getAttribute("data-id");
       state.customFoods = state.customFoods.filter((f) => f.id !== id);
       saveState();
-      sheet = null;
+      dismissSheet();
       toast("Custom food removed.");
       return;
     }
     if (act === "import-foods") {
-      sheet = { type: "import-foods" };
-      render();
+      showSheet({ type: "import-foods" });
       return;
     }
     if (act === "new-recipe") {
-      sheet = { type: "recipe-edit", recipe: { name: "", servings: 4, items: [] }, q: "" };
-      render();
+      showSheet({ type: "recipe-edit", recipe: { name: "", servings: 4, items: [] }, q: "" });
       return;
     }
     if (act === "edit-recipe") {
       const r = state.recipes.find((x) => x.id === el.getAttribute("data-id"));
       if (!r) return toast("That recipe is no longer in your list.");
-      sheet = { type: "recipe-edit", recipe: JSON.parse(JSON.stringify(r)), q: "" };
-      render();
+      showSheet({ type: "recipe-edit", recipe: JSON.parse(JSON.stringify(r)), q: "" });
       return;
     }
     if (act === "r-add") {
@@ -3399,20 +3487,19 @@
         state.recipes.push(r);
       }
       saveState();
-      sheet = null;
+      dismissSheet();
       toast("Recipe saved.");
       return;
     }
     if (act === "delete-recipe") {
       state.recipes = state.recipes.filter((x) => x.id !== sheet.recipe.id);
       saveState();
-      sheet = null;
+      dismissSheet();
       toast("Recipe deleted.");
       return;
     }
     if (act === "log-recipe") {
-      sheet = { type: "log-recipe", recipeId: el.getAttribute("data-id") };
-      render();
+      showSheet({ type: "log-recipe", recipeId: el.getAttribute("data-id") });
       return;
     }
     if (act === "confirm-log-recipe") {
@@ -3439,13 +3526,12 @@
         note: document.getElementById("s-note").value,
         servings: qty,
       });
-      sheet = null;
+      dismissSheet();
       toast("Servings added to your journal.");
       return;
     }
     if (act === "weigh-in") {
-      sheet = { type: "weigh-in" };
-      render();
+      showSheet({ type: "weigh-in" });
       return;
     }
     if (act === "save-weight") {
@@ -3456,7 +3542,7 @@
       state.weights.push({ date, weight });
       state.weights.sort((a, b) => a.date.localeCompare(b.date));
       saveState();
-      sheet = null;
+      dismissSheet();
       toast("Weigh-in saved.");
       return;
     }
@@ -3633,23 +3719,19 @@
     }
     if (act === "open-signin") {
       if (!rootCloud()) return;
-      sheet = { type: "sign-in", step: "email", email: "", error: "" };
-      render();
+      showSheet({ type: "sign-in", step: "email", email: "", error: "" });
       return;
     }
     if (act === "signin-email") {
-      sheet = { type: "sign-in", step: "email", email: (sheet && sheet.email) || "", error: "" };
-      render();
+      showSheet({ type: "sign-in", step: "email", email: (sheet && sheet.email) || "", error: "" });
       return;
     }
     if (act === "signin-code") {
-      sheet = { type: "sign-in", step: "code", email: (sheet && sheet.email) || "", error: "" };
-      render();
+      showSheet({ type: "sign-in", step: "code", email: (sheet && sheet.email) || "", error: "" });
       return;
     }
     if (act === "signin-check") {
-      sheet = { type: "sign-in", step: "check", email: (sheet && sheet.email) || "", error: "" };
-      render();
+      showSheet({ type: "sign-in", step: "check", email: (sheet && sheet.email) || "", error: "" });
       return;
     }
     if (act === "dismiss-link-note") {
@@ -3677,7 +3759,7 @@
         .sendOtp(email)
         .then((addr) => {
           authBusy = false;
-          sheet = { type: "sign-in", step: "check", email: addr, error: "" };
+          showSheet({ type: "sign-in", step: "check", email: addr, error: "" });
           toast("Link sent. Check your email.");
         })
         .catch((err) => {
@@ -3706,9 +3788,8 @@
             /* sheet is opened by onConflict */
             return;
           }
-          sheet = null;
+          dismissSheet();
           toast(result && result.action === "pull" ? "Signed in. Cloud copy loaded." : "Signed in. Progress will be saved to the cloud.");
-          render();
         })
         .catch((err) => {
           authBusy = false;
@@ -3743,7 +3824,7 @@
           } else {
             toast("Cloud account deleted. This phone still has your data.");
           }
-          sheet = null;
+          dismissSheet();
           render();
         })
         .catch((err) => toast(err.message || "Could not delete the account."));
@@ -3756,9 +3837,8 @@
       cloud
         .syncNow(choice)
         .then(() => {
-          sheet = null;
+          dismissSheet();
           toast(choice === "cloud" ? "Cloud copy is now on this phone." : "This phone’s data is now the cloud copy.");
-          render();
         })
         .catch((err) => toast(err.message || "Could not finish the merge."));
       return;
@@ -3769,8 +3849,8 @@
       localStorage.removeItem(STORE_KEY);
       onb = { step: 0, draft: emptyDraft() };
       tab = "today";
+      dismissSheet();
       toast("All local data cleared.");
-      render();
       return;
     }
   }
@@ -3839,14 +3919,13 @@
           },
           onSession: () => {},
           onConflict: (info) => {
-            sheet = {
+            showSheet({
               type: "sync-conflict",
               local: info.local,
               cloud: info.cloud,
               localAt: info.localAt,
               cloudAt: info.cloudAt,
-            };
-            render();
+            });
           },
         });
       } catch (err) {
