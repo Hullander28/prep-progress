@@ -25,7 +25,8 @@ Then open `http://<your-computer-ip>:8080` on the phone (same Wi‑Fi). In Chrom
 - **Foods** — search USDA basics, fast-food restaurant items, and name-brand grocery products (with brand, serving size, and type badges); filter All / Restaurants / Grocery / Basic; optional online search and barcode lookup; add/import your own
 - **Weight** — weigh-ins, trend chart, 7-day average, progress to goal
 - **Plan** — weekly weight milestones at the pace you pick, habit checkoffs, and awards
-- **You** (profile icon) — targets, units, light/dark theme, JSON backup import/export
+- **You** (profile icon) — targets, units, light/dark theme, JSON backup import/export, and an optional Google AI Studio key for meal ideas
+- **Meal ideas** — on Today, suggestions scaled to the macros you still have left (targets minus what is logged that day). Each idea shows the portion, ingredients with amounts, short steps, and macros, and logs in one tap. Built-in recipes work offline. New ideas can be generated with your own Gemini key (saved only in this browser)
 
 Calories use the Mifflin-St Jeor equation and a cautious pace (about ½–1% of body weight, capped near 1 lb/week), with a floor of ~1,500 kcal (men) / ~1,200 kcal (women). These are estimates, not medical advice.
 
@@ -54,6 +55,16 @@ python3 scripts/build_catalog.py
 ```
 
 Import your own foods with `data/import-template.csv` (`name,serving_name,serving_grams,kcal,protein,carbs,fat` — values are for that serving).
+
+## Meal ideas
+
+Open **Today** and use **Fits what’s left**, or **More ideas**. Pick breakfast, lunch, dinner, or snacks (and High protein, if you want). The portion is scaled so it fits a normal serving of that meal without going past the calories, carbs, or fat you still have left.
+
+**Recipes** are built into the app (32 meals: breakfast, lunch, dinner, snacks, and high-protein plates). Ingredient macros come from USDA FoodData Central per 100 g, multiplied by the gram weight (`python3 scripts/build_recipes.py` rebuilds `data/recipes.json`). Your own meal preps are included in that list and scaled the same way. Tap **Recipe** for ingredients and steps, or **Log it** to add the scaled portion to the day you’re viewing.
+
+**AI ideas** call [Google Gemini](https://ai.google.dev/gemini-api/docs/models) from the phone. In **You → Meal ideas**, paste a [Google AI Studio API key](https://aistudio.google.com/apikey) (the free tier is enough). The key is stored in `localStorage` under `prepProgress.aiKey.v1` and is not written into your journal, JSON backup, or cloud account. Nothing is sent until you tap **Generate ideas**. The request uses `gemini-3.5-flash-lite`, then `gemini-3.8-flash` or `gemini-flash-latest` if Google has retired that model. Gemini returns ingredient grams and macros; the app recomputes the totals and scales the portion the same way as a built-in recipe. With no key, AI ideas stay grayed out and the built-in list still works offline.
+
+The app tracks one person — the profile in **You**. Suggestions use that person’s targets and the selected day’s log.
 
 ## Goal time frame
 
@@ -90,15 +101,9 @@ Choose a palette in **You → Appearance**. Each has a light and dark variant (o
 - The tab bar hides while the keyboard is open so it doesn’t jump over the form.
 - Needs https or localhost for Add to Home Screen and offline use.
 
-## Optional hosting (GitHub Pages)
+## Hosting (GitHub Pages)
 
-This app was **not** deployed or pushed to a repository (on purpose). To host it later:
-
-1. Create a GitHub repo and copy these files to the root (or a `docs/` folder).
-2. GitHub → Settings → Pages → Deploy from the `main` branch (root or `/docs`).
-3. After a minute, open `https://<user>.github.io/<repo>/` on your phone and Add to Home screen.
-
-Any static host (Netlify, Cloudflare Pages, Render static) also works. It must be served over HTTPS for the install and offline features.
+The live app is [https://hullander28.github.io/prep-progress/](https://hullander28.github.io/prep-progress/). GitHub Pages deploys the `main` branch (root). It must be served over HTTPS for install and offline features.
 
 ## Tests
 
@@ -109,6 +114,7 @@ node tests/test_sync.js
 node tests/test_foods.js
 node tests/test_catalog.js
 node tests/test_recents.js
+node tests/test_suggest.js
 python3 tests/test_barcode_scan.py
 python3 tests/run_e2e.py
 ```
@@ -122,3 +128,4 @@ Phone-size screenshots (390×844) are in `screens/`.
 - Restaurant items come from published USDA SR and FNDDS data, not a live chain menu feed, so limited-time or very new items may be missing or slightly dated. Chipotle, Starbucks, and some other chains have little or no named USDA menu coverage; try online search, a barcode, or a custom food.
 - The grocery list is a curated subset of USDA Branded Foods (popular US brands), not every product on the shelf. Online search and barcodes fill gaps when you have a connection.
 - Offline use requires one successful load over http(s). `file://` will not register the service worker.
+- Meal ideas follow the single profile in **You**. AI recipes need your own Google AI Studio key and a connection; the key never leaves this browser except when you generate ideas.

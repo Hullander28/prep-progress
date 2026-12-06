@@ -1,5 +1,5 @@
 /* Prep & Progress service worker — cache-first app shell for offline use. */
-const VERSION = "pp-v8-2026-11-21-back";
+const VERSION = "pp-v9-2026-12-06-suggest";
 const ASSETS = [
   "./",
   "./index.html",
@@ -11,11 +11,13 @@ const ASSETS = [
   "./js/catalog.js",
   "./js/scan.js",
   "./js/recents.js",
+  "./js/suggest.js",
   "./js/app.js",
   "./manifest.webmanifest",
   "./data/foods.json",
   "./data/restaurants.json",
   "./data/grocery.json",
+  "./data/recipes.json",
   "./data/import-template.csv",
   "./icons/icon-192.png",
   "./icons/icon-512.png",

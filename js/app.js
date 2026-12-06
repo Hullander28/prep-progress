@@ -90,6 +90,18 @@
   let lastTab = "today";
   let journalCursor = C.localISODate();
   let deferredInstall = null;
+  let builtinRecipes = [];
+  let recipesReady = false;
+  let suggestMeal = "";
+  let suggestProtein = false;
+  let suggestSource = "builtin";
+  let aiBusy = false;
+  let aiError = "";
+  let aiRecipes = [];
+  let aiForMeal = "";
+  let aiModelUsed = "";
+  let aiRequest = 0;
+  let aiKeyDraft = "";
 
   function defaultState() {
     return {
@@ -928,6 +940,7 @@
     if (tab === "weight") return renderWeight();
     if (tab === "plan") return renderPlan();
     if (tab === "awards") return renderAwards();
+    if (tab === "suggest") return renderSuggest();
     return renderProfile();
   }
 
@@ -960,9 +973,9 @@
     render();
   }
   function topbar(title, sub, extra) {
-    const back = tab === "profile" || tab === "awards";
+    const back = tab === "profile" || tab === "awards" || tab === "suggest";
     const awardsBtn =
-      tab === "awards" || tab === "profile"
+      tab === "awards" || tab === "profile" || tab === "suggest"
         ? ""
         : '<button class="icon-btn" data-act="goto-awards" aria-label="Awards and streaks">' + ICONS.trophy + "</button>";
     return (
@@ -988,6 +1001,422 @@
     if (dayISO === C.addDaysISO(today, -1)) return "Yesterday";
     if (dayISO === C.addDaysISO(today, 1)) return "Tomorrow";
     return prettyDate(dayISO);
+  }
+
+  /* ---------- Meal ideas ---------- */
+  function activeSuggestMeal() {
+    if (suggestMeal && MEALS.some((m) => m.id === suggestMeal)) return suggestMeal;
+    if (dayISO === C.localISODate()) {
+      const h = new Date().getHours();
+      if (h < 11) return "breakfast";
+      if (h < 15) return "lunch";
+      if (h < 21) return "dinner";
+      return "snack";
+    }
+    const d = getDay(dayISO);
+    const empty = MEALS.find((m) => !(d[m.id] || []).length);
+    return empty ? empty.id : "dinner";
+  }
+  function suggestionPool() {
+    const S = window.PPSuggest;
+    const yours = S ? (state.recipes || []).map((r) => S.fromPrep(r)).filter(Boolean) : [];
+    return (builtinRecipes || []).concat(yours);
+  }
+  function rankFor(meal, recipes, proteinOnly) {
+    const S = window.PPSuggest;
+    const slot = meal || activeSuggestMeal();
+    const empty = {
+      items: [],
+      remaining: { kcal: 0, protein: 0, carbs: 0, fat: 0 },
+      budget: { kcal: 0, protein: 0, carbs: 0, fat: 0 },
+      reason: "none",
+      meal: slot,
+    };
+    if (!S || !state.profile) return empty;
+    const t = targets();
+    if (!t) return empty;
+    return S.rank({
+      meal: slot,
+      targets: { calorieTarget: t.calorieTarget, proteinG: t.proteinG, carbsG: t.carbsG, fatG: t.fatG },
+      logged: dayTotals(dayISO),
+      recipes: recipes || [],
+      avoidNames: dayEntries(dayISO).map((e) => e.name),
+      highProteinOnly: !!proteinOnly,
+      limit: 6,
+    });
+  }
+  function currentRank(meal) {
+    const slot = meal || activeSuggestMeal();
+    const recipes = suggestSource === "ai" ? aiRecipes : suggestionPool();
+    return rankFor(slot, recipes, suggestProtein);
+  }
+  function findSuggestion(id, meal) {
+    const slot = meal || activeSuggestMeal();
+    const tries = [
+      rankFor(slot, suggestionPool(), suggestProtein),
+      rankFor(slot, suggestionPool(), false),
+      rankFor(slot, aiRecipes, suggestProtein),
+      rankFor(slot, aiRecipes, false),
+    ];
+    for (let i = 0; i < tries.length; i++) {
+      const hit = tries[i].items.find((item) => item.id === id);
+      if (hit) return hit;
+    }
+    return null;
+  }
+  function logSuggestion(item, meal) {
+    const fields = window.PPSuggest.journalFields(item);
+    const entry = Object.assign({ id: uid("e"), time: nowTime() }, fields);
+    addEntry(dayISO, meal, entry);
+    return entry;
+  }
+  function openSuggest() {
+    if (tab !== "suggest") lastTab = tab;
+    tab = "suggest";
+    dismissSheet();
+    render();
+  }
+  function suggestBadges(item) {
+    const r = item.recipe || {};
+    const badges = [];
+    if (r.source === "yours") badges.push('<span class="pill">Your prep</span>');
+    else if (r.source === "ai") badges.push('<span class="pill">AI</span>');
+    if (item.highProtein) badges.push('<span class="pill">High protein</span>');
+    return badges.join(" ");
+  }
+  function suggestItemHtml(item, meal) {
+    const r = item.recipe;
+    const mins = r.minutes ? '<span class="tiny muted">' + r.minutes + " min</span>" : "";
+    return (
+      '<article class="card suggest-item">' +
+      '<div class="suggest-head"><div class="suggest-badges">' +
+      suggestBadges(item) +
+      "</div>" +
+      mins +
+      "</div>" +
+      "<h3>" +
+      esc(r.name) +
+      "</h3>" +
+      (r.summary ? '<p class="summary">' + esc(r.summary) + "</p>" : "") +
+      '<p class="meta">' +
+      esc(item.portion) +
+      " · " +
+      esc(item.fit) +
+      "</p>" +
+      '<div class="macro-pills"><span>' +
+      fmtKcal(item.macros.kcal) +
+      " kcal</span><span>" +
+      fmtG(item.macros.protein) +
+      "g P</span><span>" +
+      fmtG(item.macros.carbs) +
+      "g C</span><span>" +
+      fmtG(item.macros.fat) +
+      "g F</span></div>" +
+      '<div class="btn-row">' +
+      '<button type="button" class="btn btn-primary" data-act="log-suggest" data-id="' +
+      esc(item.id) +
+      '" data-meal="' +
+      esc(meal) +
+      '">Log it</button>' +
+      '<button type="button" class="btn btn-ghost" data-act="suggest-detail" data-id="' +
+      esc(item.id) +
+      '">Recipe</button>' +
+      "</div></article>"
+    );
+  }
+  function renderTodaySuggest() {
+    const meal = activeSuggestMeal();
+    const ranked = recipesReady && window.PPSuggest ? rankFor(meal, suggestionPool(), false) : null;
+    const t = targets();
+    const tot = dayTotals(dayISO);
+    let html = '<div class="card suggest-card"><div class="meal-head"><h2>Fits what&rsquo;s left</h2></div>';
+    if (t) {
+      const leftK = Math.max(0, t.calorieTarget - tot.kcal);
+      const leftP = Math.max(0, t.proteinG - tot.protein);
+      html +=
+        '<p class="soft" style="margin-top:0">' +
+        fmtKcal(leftK) +
+        " kcal and " +
+        fmtG(leftP) +
+        "g protein still open" +
+        (dayISO === C.localISODate() ? " today" : " that day") +
+        ".</p>";
+    }
+    if (ranked && ranked.items.length) {
+      const item = ranked.items[0];
+      html += '<p style="margin:0 0 4px"><strong>' + esc(item.recipe.name) + "</strong></p>";
+      html +=
+        '<p class="tiny muted" style="margin:0 0 10px">' +
+        esc(item.portion) +
+        " · " +
+        mealLabel(meal).toLowerCase() +
+        " · " +
+        fmtKcal(item.macros.kcal) +
+        " kcal · " +
+        fmtG(item.macros.protein) +
+        "P " +
+        fmtG(item.macros.carbs) +
+        "C " +
+        fmtG(item.macros.fat) +
+        "F</p>";
+      html += '<div class="btn-row">';
+      html +=
+        '<button type="button" class="btn btn-primary" data-act="log-suggest" data-id="' +
+        esc(item.id) +
+        '" data-meal="' +
+        meal +
+        '">Log it</button>';
+      html += '<button type="button" class="btn btn-ghost" data-act="open-suggest">More ideas</button></div>';
+    } else {
+      const label = ranked && ranked.reason === "at-target" ? "See meal ideas" : "Suggest meals";
+      html += '<button type="button" class="btn btn-primary btn-block" data-act="open-suggest">' + label + "</button>";
+    }
+    html += "</div>";
+    return html;
+  }
+  function renderAiPanel(hasKey, meal, ranked) {
+    let html = '<div class="card"><h2>New ideas from Gemini</h2>';
+    html +=
+      '<p class="hint" style="margin-top:0">Gemini writes three recipes. The app checks the ingredient macros, then scales a portion the same way as the built-in list.</p>';
+    if (!hasKey) {
+      html +=
+        '<p class="note">Add your own Google AI Studio key in You. It stays in this browser only. Built-in recipes keep working offline.</p>';
+      html += '<button type="button" class="btn btn-primary btn-block" data-act="goto-ai-settings">Add a key</button></div>';
+      return html;
+    }
+    const stale = aiRecipes.length && aiForMeal && aiForMeal !== meal;
+    const blocked = ranked.reason === "at-target";
+    html +=
+      '<button type="button" class="btn btn-primary btn-block" data-act="generate-ideas"' +
+      (aiBusy || blocked ? " disabled" : "") +
+      ">" +
+      (aiBusy ? "Writing recipes…" : aiRecipes.length ? "Generate again" : "Generate ideas") +
+      "</button>";
+    if (blocked) html += '<p class="hint">You are at the calorie target for this day, so a new recipe would not fit.</p>';
+    if (aiModelUsed && !aiBusy) html += '<p class="tiny muted">Last reply used ' + esc(aiModelUsed) + ".</p>";
+    if (aiError) html += '<p class="note">' + esc(aiError) + "</p>";
+    if (stale) {
+      html +=
+        '<p class="hint">These were written for ' +
+        mealLabel(aiForMeal).toLowerCase() +
+        ". Portions below are rescaled for " +
+        mealLabel(meal).toLowerCase() +
+        ".</p>";
+    }
+    html += "</div>";
+    if (aiBusy) return html;
+    if (ranked.reason === "at-target") {
+      html += '<div class="card"><p class="soft" style="margin:0">You are at today&rsquo;s calories, so a new recipe would not fit.</p></div>';
+      return html;
+    }
+    if (aiRecipes.length && !ranked.items.length) {
+      html += '<div class="card"><p class="soft" style="margin:0">Those ideas do not fit what is left without going over. Try another meal, or generate again.</p></div>';
+      return html;
+    }
+    ranked.items.forEach((item) => {
+      html += suggestItemHtml(item, meal);
+    });
+    return html;
+  }
+  function renderSuggest() {
+    const meal = activeSuggestMeal();
+    const ranked = currentRank(meal);
+    const hasKey = !!(window.PPSuggest && window.PPSuggest.loadKey());
+    let html = topbar("Meal ideas", "Portions that fit what is left");
+    html += '<div class="card">';
+    html += '<div class="row" style="margin-bottom:8px"><strong>' + esc(datedTitle()) + "</strong>" + dateNavBtns() + "</div>";
+    html +=
+      '<p class="remain-line">' +
+      fmtKcal(ranked.remaining.kcal) +
+      " kcal · " +
+      fmtG(ranked.remaining.protein) +
+      "g protein · " +
+      fmtG(ranked.remaining.carbs) +
+      "g carbs · " +
+      fmtG(ranked.remaining.fat) +
+      "g fat left</p>";
+    html +=
+      '<p class="hint" style="margin-top:4px">Aiming for about ' +
+      fmtKcal(ranked.budget.kcal) +
+      " kcal at " +
+      mealLabel(meal).toLowerCase() +
+      ", inside what is still open.</p>";
+    html += '<div class="chips suggest-chips">';
+    MEALS.forEach((m) => {
+      html +=
+        '<button type="button" class="chip' +
+        (meal === m.id ? " on" : "") +
+        '" data-act="suggest-meal" data-meal="' +
+        m.id +
+        '" aria-pressed="' +
+        (meal === m.id) +
+        '">' +
+        m.label +
+        "</button>";
+    });
+    html +=
+      '<button type="button" class="chip' +
+      (suggestProtein ? " on" : "") +
+      '" data-act="suggest-protein" aria-pressed="' +
+      suggestProtein +
+      '">High protein</button>';
+    html += '</div><div class="segmented">';
+    html +=
+      '<button type="button" class="' +
+      (suggestSource !== "ai" ? "on" : "") +
+      '" data-act="suggest-source" data-source="builtin">Recipes</button>';
+    html +=
+      '<button type="button" class="' +
+      (suggestSource === "ai" ? "on" : "") +
+      (hasKey ? "" : " needs-key") +
+      '" data-act="suggest-source" data-source="ai">AI ideas</button>';
+    html += "</div>";
+    if (!hasKey) {
+      html += '<p class="hint">AI ideas need a Google AI Studio key saved in You. Built-in recipes work offline.</p>';
+    }
+    html += "</div>";
+    if (suggestSource === "ai") {
+      html += renderAiPanel(hasKey, meal, ranked);
+      return html;
+    }
+    if (!recipesReady) {
+      html += '<div class="card"><p class="soft">Loading the recipe collection…</p></div>';
+      return html;
+    }
+    if (recipesReady && !builtinRecipes.length && !(state.recipes || []).length) {
+      html += '<div class="card"><p class="note">The recipe collection did not load. Open the app online once so it can be saved for offline use.</p></div>';
+      return html;
+    }
+    if (ranked.reason === "at-target") {
+      html += '<div class="card"><h2>You are at your calories</h2><p class="soft">Logging another meal would go past the target for this day.</p></div>';
+      return html;
+    }
+    if (!ranked.items.length) {
+      html +=
+        '<div class="card"><h2>Nothing fits cleanly</h2><p class="soft">' +
+        (ranked.reason === "none-protein"
+          ? "No high-protein recipe fits this meal without going over. Turn off High protein to see more."
+          : "Nothing in the collection fits this meal without going over the macros you have left.") +
+        "</p></div>";
+      return html;
+    }
+    ranked.items.forEach((item) => {
+      html += suggestItemHtml(item, meal);
+    });
+    html +=
+      '<p class="tiny muted" style="margin:12px 4px 0">Built-in macros come from USDA FoodData Central. Portions are scaled to this meal and what you still have left. Estimates, not medical advice.</p>';
+    return html;
+  }
+  function sheetSuggestDetail() {
+    const meal = activeSuggestMeal();
+    const item = findSuggestion(sheet.id, meal);
+    if (!item) return "<h2>That idea changed</h2><p class=\"soft\">Go back and pick another. The list updates as you log food.</p>";
+    const r = item.recipe;
+    const lines = window.PPSuggest.scaleIngredients(r, item.scale);
+    let html = "<h2>" + esc(r.name) + "</h2>";
+    html += '<p class="soft" style="margin-top:0">' + esc(item.portion) + " · " + esc(item.fit) + "</p>";
+    html +=
+      '<div class="macro-pills"><span>' +
+      fmtKcal(item.macros.kcal) +
+      " kcal</span><span>" +
+      fmtG(item.macros.protein) +
+      "g protein</span><span>" +
+      fmtG(item.macros.carbs) +
+      "g carbs</span><span>" +
+      fmtG(item.macros.fat) +
+      "g fat</span></div>";
+    if (r.source === "ai") {
+      html += '<p class="tiny muted">Estimated by Gemini from the ingredient list, then scaled to fit. Glance at the portion before you log it.</p>';
+    } else if (r.source === "yours") {
+      html += '<p class="tiny muted">Scaled from a prep you saved. Macros follow the ingredients on that recipe.</p>';
+    } else {
+      html += '<p class="tiny muted">Macros from USDA FoodData Central for these amounts, scaled to this portion.</p>';
+    }
+    html += '<h3 class="tiny muted" style="margin:14px 0 4px">Ingredients</h3>';
+    lines.forEach((line) => {
+      const house = line.amount ? " · " + line.amount + (item.scale === 1 ? "" : " × " + item.scale) : "";
+      html += '<div class="ing"><div class="name">' + esc(line.name) + '</div><div class="amt">' + esc(line.grams + " g" + house) + "</div></div>";
+    });
+    if (r.steps && r.steps.length) {
+      html += '<h3 class="tiny muted" style="margin:14px 0 4px">Steps</h3><ol class="steps">';
+      r.steps.forEach((step) => {
+        html += "<li>" + esc(step) + "</li>";
+      });
+      html += "</ol>";
+    } else if (r.source === "yours") {
+      html += '<p class="hint">This prep does not have cooking steps saved.</p>';
+    }
+    html +=
+      '<button type="button" class="btn btn-primary btn-block" style="margin-top:14px" data-act="log-suggest" data-id="' +
+      esc(item.id) +
+      '" data-meal="' +
+      esc(meal) +
+      '">Log this portion</button>';
+    return html;
+  }
+  function aiSettingsCard() {
+    const S = window.PPSuggest;
+    const saved = S && S.loadKey();
+    const draft = aiKeyDraft;
+    aiKeyDraft = "";
+    let html = '<div class="card" id="ai-settings"><h2>Meal ideas</h2>';
+    html +=
+      '<p class="hint" style="margin-top:0">Built-in recipes work offline. To generate new ones, paste a <a href="' +
+      (S ? esc(S.PROVIDER.keyUrl) : "https://aistudio.google.com/apikey") +
+      '" target="_blank" rel="noopener">Google AI Studio</a> API key. The app calls Google Gemini (<code>' +
+      (S ? esc(S.PROVIDER.model) : "gemini-3.5-flash-lite") +
+      "</code>) from this phone. The key stays in this browser only. It is not part of your backup or cloud account, and nothing is sent until you tap Generate.</p>";
+    if (saved) html += '<div class="note sage">A key is saved on this phone.</div>';
+    html +=
+      '<label class="field">Google AI Studio API key<input id="ai-key" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="AIza…" value="' +
+      esc(draft) +
+      '"></label>';
+    html +=
+      '<div class="btn-row" style="margin-top:10px"><button type="button" class="btn btn-ghost" data-act="ai-key-toggle">Show</button><button type="button" class="btn btn-primary" data-act="save-ai-key">Save on this phone</button></div>';
+    if (saved) html += '<button type="button" class="btn btn-danger btn-block" data-act="clear-ai-key" style="margin-top:8px">Remove key</button>';
+    html += "</div>";
+    return html;
+  }
+  function generateIdeas() {
+    const S = window.PPSuggest;
+    if (!S) return;
+    const key = S.loadKey();
+    suggestSource = "ai";
+    if (!key) {
+      render();
+      return;
+    }
+    const meal = activeSuggestMeal();
+    const preview = rankFor(meal, [], false);
+    const req = ++aiRequest;
+    aiBusy = true;
+    aiError = "";
+    render();
+    S.generate(key, { meal: meal, remaining: preview.remaining, budget: preview.budget })
+      .then((result) => {
+        if (req !== aiRequest) return;
+        aiRecipes = (result && result.recipes) || [];
+        aiForMeal = meal;
+        aiModelUsed = (result && result.model) || "";
+        aiBusy = false;
+        render();
+      })
+      .catch((err) => {
+        if (req !== aiRequest) return;
+        aiBusy = false;
+        aiError = (err && err.message) || "Could not generate recipes.";
+        render();
+      });
+  }
+  async function loadRecipes() {
+    try {
+      const data = await fetchJsonAsset("./data/recipes.json");
+      builtinRecipes = (data && data.recipes) || [];
+    } catch (err) {
+      console.warn("Recipe collection failed", err);
+      builtinRecipes = [];
+    }
+    recipesReady = true;
   }
 
   /* ---------- Today ---------- */
@@ -1019,6 +1448,7 @@
     html += "</div></div>";
     html += '<button class="linkish" data-act="goto-journal">Open food journal →</button>';
     html += "</div>";
+    html += renderTodaySuggest();
 
     const d = getDay(dayISO);
     MEALS.forEach((m) => {
@@ -1086,7 +1516,7 @@
       time +
       '</div><div class="meta">' +
       portion +
-      (e.kind === "recipe" ? " · recipe" : "") +
+      (e.kind === "recipe" ? " · recipe" : e.kind === "suggestion" ? " · suggested" : "") +
       "</div>" +
       note +
       '</div><div class="kcal">' +
@@ -1774,6 +2204,8 @@
       html += '<button class="btn btn-ghost btn-block" data-act="save-targets">Save target edits</button></div>';
     }
 
+    html += aiSettingsCard();
+
     const pal = currentPalette();
     html += '<div class="card"><h2>Appearance</h2>';
     html += '<div class="field-label">Color scheme</div><div class="palette-grid">';
@@ -2180,6 +2612,7 @@
     else if (s.type === "import-foods") inner += sheetImportFoods();
     else if (s.type === "recipe-edit") inner += sheetRecipeEdit();
     else if (s.type === "log-recipe") inner += sheetLogRecipe();
+    else if (s.type === "suggest-detail") inner += sheetSuggestDetail();
     else if (s.type === "weigh-in") inner += sheetWeighIn();
     else if (s.type === "sign-in") inner += sheetSignIn();
     else if (s.type === "sync-conflict") inner += sheetSyncConflict();
@@ -3152,6 +3585,77 @@
       requestSheetBack();
       return;
     }
+    if (act === "open-suggest") {
+      openSuggest();
+      return;
+    }
+    if (act === "suggest-meal") {
+      suggestMeal = el.getAttribute("data-meal") || "dinner";
+      render();
+      return;
+    }
+    if (act === "suggest-protein") {
+      suggestProtein = !suggestProtein;
+      render();
+      return;
+    }
+    if (act === "suggest-source") {
+      suggestSource = el.getAttribute("data-source") === "ai" ? "ai" : "builtin";
+      render();
+      return;
+    }
+    if (act === "suggest-detail") {
+      showSheet({ type: "suggest-detail", id: el.getAttribute("data-id") });
+      return;
+    }
+    if (act === "log-suggest") {
+      const meal = el.getAttribute("data-meal") || activeSuggestMeal();
+      const item = findSuggestion(el.getAttribute("data-id"), meal);
+      if (!item) return toast("That idea no longer fits. Open meal ideas again.");
+      const entry = logSuggestion(item, meal);
+      dismissSheet();
+      toast("Logged " + item.recipe.name + " (" + item.portion + ").", { day: dayISO, meal: meal, id: entry.id });
+      return;
+    }
+    if (act === "generate-ideas") {
+      generateIdeas();
+      return;
+    }
+    if (act === "goto-ai-settings") {
+      goProfile();
+      const box = document.getElementById("ai-settings");
+      if (box) box.scrollIntoView({ block: "start" });
+      return;
+    }
+    if (act === "ai-key-toggle") {
+      const input = document.getElementById("ai-key");
+      if (!input) return;
+      const show = input.type === "password";
+      input.type = show ? "text" : "password";
+      el.textContent = show ? "Hide" : "Show";
+      return;
+    }
+    if (act === "save-ai-key") {
+      const input = document.getElementById("ai-key");
+      const value = input ? input.value : "";
+      try {
+        window.PPSuggest.saveKey(value);
+        aiKeyDraft = "";
+        toast("Key saved on this phone.");
+      } catch (err) {
+        aiKeyDraft = value;
+        toast((err && err.message) || "Could not save the key.");
+      }
+      return;
+    }
+    if (act === "clear-ai-key") {
+      if (window.PPSuggest) window.PPSuggest.clearKey();
+      aiRecipes = [];
+      aiError = "";
+      aiModelUsed = "";
+      toast("AI key removed from this phone.");
+      return;
+    }
     if (act === "foods-filter") {
       foodsFilter = el.getAttribute("data-filter") || "all";
       foodsOnlineStatus = "";
@@ -3847,6 +4351,11 @@
       if (!confirm("Erase your profile, journal, and everything in this app on this device? This cannot be undone.")) return;
       state = defaultState();
       localStorage.removeItem(STORE_KEY);
+      if (window.PPSuggest) window.PPSuggest.clearKey();
+      aiRecipes = [];
+      aiError = "";
+      aiModelUsed = "";
+      aiKeyDraft = "";
       onb = { step: 0, draft: emptyDraft() };
       tab = "today";
       dismissSheet();
@@ -3936,7 +4445,7 @@
       }
     }
     render();
-    await loadFoods();
+    await Promise.all([loadFoods(), loadRecipes()]);
     render();
     if ("serviceWorker" in navigator && location.protocol !== "file:") {
       navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch((err) => console.warn("SW register failed", err));
@@ -3969,6 +4478,8 @@
     findFood,
     recentFoods: (q, limit) => recentFoods(q || "", limit || 20),
     foods: () => foods,
+    builtinRecipes: () => builtinRecipes,
+    suggestRank: (opts) => (window.PPSuggest ? window.PPSuggest.rank(opts) : null),
     setTab: (t) => {
       tab = t;
       if (t === "journal") journalCursor = dayISO;

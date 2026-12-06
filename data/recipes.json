@@ -1,0 +1,1944 @@
+{
+  "meta": {
+    "source": "USDA FoodData Central",
+    "license": "Public domain (CC0 1.0)",
+    "basis": "Each recipe is one serving. Ingredient kcal and macros are USDA per-100 g values times the gram weight, rounded to 0.1. Recipe totals are the sum of those rounded ingredients.",
+    "count": 32
+  },
+  "recipes": [
+    {
+      "id": "greek-yogurt-berries",
+      "name": "Greek yogurt berry bowl",
+      "meals": [
+        "breakfast",
+        "snack"
+      ],
+      "tags": [
+        "high-protein",
+        "breakfast"
+      ],
+      "summary": "Thick nonfat yogurt with berries and a little honey.",
+      "minutes": 5,
+      "steps": [
+        "Spoon the yogurt into a bowl.",
+        "Top with strawberries, blueberries, and honey."
+      ],
+      "ingredients": [
+        {
+          "name": "Nonfat Greek yogurt",
+          "amount": "3/4 cup",
+          "grams": 200.0,
+          "kcal": 122.0,
+          "protein": 20.6,
+          "carbs": 7.2,
+          "fat": 0.8,
+          "usdaId": "f330137"
+        },
+        {
+          "name": "Strawberries",
+          "amount": "1/2 cup sliced",
+          "grams": 80.0,
+          "kcal": 25.6,
+          "protein": 0.6,
+          "carbs": 6.2,
+          "fat": 0.2,
+          "usdaId": "s167762"
+        },
+        {
+          "name": "Blueberries",
+          "amount": "1/4 cup",
+          "grams": 40.0,
+          "kcal": 22.8,
+          "protein": 0.3,
+          "carbs": 5.8,
+          "fat": 0.1,
+          "usdaId": "s171711"
+        },
+        {
+          "name": "Honey",
+          "amount": "2 tsp",
+          "grams": 10.0,
+          "kcal": 30.4,
+          "protein": 0.0,
+          "carbs": 8.2,
+          "fat": 0.0,
+          "usdaId": "s169640"
+        }
+      ],
+      "kcal": 200.8,
+      "protein": 21.5,
+      "carbs": 27.4,
+      "fat": 1.1,
+      "source": "usda"
+    },
+    {
+      "id": "veggie-egg-scramble",
+      "name": "Veggie egg scramble",
+      "meals": [
+        "breakfast"
+      ],
+      "tags": [
+        "breakfast"
+      ],
+      "summary": "Two scrambled eggs with spinach and tomato.",
+      "minutes": 10,
+      "steps": [
+        "Warm the oil in a nonstick pan.",
+        "Add spinach and tomato just until the spinach wilts.",
+        "Pour in the eggs and scramble until just set."
+      ],
+      "ingredients": [
+        {
+          "name": "Scrambled eggs",
+          "amount": "2 large eggs",
+          "grams": 100.0,
+          "kcal": 149.0,
+          "protein": 10.0,
+          "carbs": 1.6,
+          "fat": 11.0,
+          "usdaId": "s172187"
+        },
+        {
+          "name": "Spinach",
+          "amount": "1 cup",
+          "grams": 30.0,
+          "kcal": 6.9,
+          "protein": 0.9,
+          "carbs": 1.1,
+          "fat": 0.1,
+          "usdaId": "s168462"
+        },
+        {
+          "name": "Tomato",
+          "amount": "1/2 medium",
+          "grams": 60.0,
+          "kcal": 10.8,
+          "protein": 0.5,
+          "carbs": 2.3,
+          "fat": 0.1,
+          "usdaId": "s170457"
+        },
+        {
+          "name": "Olive oil",
+          "amount": "1 tsp",
+          "grams": 5.0,
+          "kcal": 44.2,
+          "protein": 0.0,
+          "carbs": 0.0,
+          "fat": 5.0,
+          "usdaId": "s171413"
+        }
+      ],
+      "kcal": 210.9,
+      "protein": 11.4,
+      "carbs": 5.0,
+      "fat": 16.2,
+      "source": "usda"
+    },
+    {
+      "id": "overnight-oats",
+      "name": "Overnight oats",
+      "meals": [
+        "breakfast"
+      ],
+      "tags": [
+        "breakfast"
+      ],
+      "summary": "Oats soaked in milk with banana and peanut butter.",
+      "minutes": 5,
+      "steps": [
+        "Stir oats, milk, and peanut butter in a jar.",
+        "Refrigerate overnight.",
+        "Top with banana in the morning."
+      ],
+      "ingredients": [
+        {
+          "name": "Rolled oats, dry",
+          "amount": "1/2 cup dry",
+          "grams": 40.0,
+          "kcal": 151.6,
+          "protein": 5.3,
+          "carbs": 27.1,
+          "fat": 2.6,
+          "usdaId": "s173904"
+        },
+        {
+          "name": "2% milk",
+          "amount": "3/4 cup",
+          "grams": 180.0,
+          "kcal": 90.0,
+          "protein": 5.9,
+          "carbs": 8.6,
+          "fat": 3.6,
+          "usdaId": "s171267"
+        },
+        {
+          "name": "Banana",
+          "amount": "1/2 medium",
+          "grams": 60.0,
+          "kcal": 53.4,
+          "protein": 0.7,
+          "carbs": 13.7,
+          "fat": 0.2,
+          "usdaId": "s173944"
+        },
+        {
+          "name": "Peanut butter",
+          "amount": "1 tbsp",
+          "grams": 16.0,
+          "kcal": 95.7,
+          "protein": 3.6,
+          "carbs": 3.6,
+          "fat": 8.2,
+          "usdaId": "s172470"
+        }
+      ],
+      "kcal": 390.7,
+      "protein": 15.5,
+      "carbs": 53.0,
+      "fat": 14.6,
+      "source": "usda"
+    },
+    {
+      "id": "cottage-pineapple",
+      "name": "Cottage cheese pineapple bowl",
+      "meals": [
+        "breakfast",
+        "snack"
+      ],
+      "tags": [
+        "high-protein",
+        "breakfast"
+      ],
+      "summary": "Low-fat cottage cheese with pineapple and a few almonds.",
+      "minutes": 5,
+      "steps": [
+        "Add the cottage cheese to a bowl.",
+        "Top with pineapple and almonds."
+      ],
+      "ingredients": [
+        {
+          "name": "Low-fat cottage cheese",
+          "amount": "3/4 cup",
+          "grams": 200.0,
+          "kcal": 162.0,
+          "protein": 20.8,
+          "carbs": 9.6,
+          "fat": 4.6,
+          "usdaId": "s172182"
+        },
+        {
+          "name": "Pineapple",
+          "amount": "2/3 cup",
+          "grams": 100.0,
+          "kcal": 50.0,
+          "protein": 0.5,
+          "carbs": 13.1,
+          "fat": 0.1,
+          "usdaId": "s169124"
+        },
+        {
+          "name": "Almonds",
+          "amount": "about 8 almonds",
+          "grams": 10.0,
+          "kcal": 57.9,
+          "protein": 2.1,
+          "carbs": 2.2,
+          "fat": 5.0,
+          "usdaId": "s170567"
+        }
+      ],
+      "kcal": 269.9,
+      "protein": 23.4,
+      "carbs": 24.9,
+      "fat": 9.7,
+      "source": "usda"
+    },
+    {
+      "id": "egg-white-peppers",
+      "name": "Egg-white pepper scramble",
+      "meals": [
+        "breakfast"
+      ],
+      "tags": [
+        "high-protein",
+        "breakfast"
+      ],
+      "summary": "Egg whites cooked with pepper and onion.",
+      "minutes": 10,
+      "steps": [
+        "Soft-cook the pepper and onion in the oil for 2\u20133 minutes.",
+        "Add the egg whites and scramble until set."
+      ],
+      "ingredients": [
+        {
+          "name": "Egg whites",
+          "amount": "4 large whites",
+          "grams": 132.0,
+          "kcal": 68.6,
+          "protein": 14.4,
+          "carbs": 0.9,
+          "fat": 0.3,
+          "usdaId": "s172183"
+        },
+        {
+          "name": "Red bell pepper",
+          "amount": "1/2 medium",
+          "grams": 60.0,
+          "kcal": 15.6,
+          "protein": 0.6,
+          "carbs": 3.6,
+          "fat": 0.2,
+          "usdaId": "s170108"
+        },
+        {
+          "name": "Onion",
+          "amount": "1/4 medium",
+          "grams": 40.0,
+          "kcal": 16.0,
+          "protein": 0.4,
+          "carbs": 3.7,
+          "fat": 0.0,
+          "usdaId": "s170000"
+        },
+        {
+          "name": "Olive oil",
+          "amount": "1 tsp",
+          "grams": 5.0,
+          "kcal": 44.2,
+          "protein": 0.0,
+          "carbs": 0.0,
+          "fat": 5.0,
+          "usdaId": "s171413"
+        }
+      ],
+      "kcal": 144.4,
+      "protein": 15.4,
+      "carbs": 8.2,
+      "fat": 5.5,
+      "source": "usda"
+    },
+    {
+      "id": "peanut-banana-oats",
+      "name": "Peanut butter banana oatmeal",
+      "meals": [
+        "breakfast"
+      ],
+      "tags": [
+        "breakfast"
+      ],
+      "summary": "Cooked oats stirred with peanut butter and banana.",
+      "minutes": 10,
+      "steps": [
+        "Heat the cooked oats.",
+        "Stir in the peanut butter.",
+        "Top with banana."
+      ],
+      "ingredients": [
+        {
+          "name": "Cooked oats",
+          "amount": "1 cup cooked",
+          "grams": 240.0,
+          "kcal": 170.4,
+          "protein": 6.0,
+          "carbs": 28.8,
+          "fat": 3.6,
+          "usdaId": "s173905"
+        },
+        {
+          "name": "Peanut butter",
+          "amount": "1 tbsp",
+          "grams": 16.0,
+          "kcal": 95.7,
+          "protein": 3.6,
+          "carbs": 3.6,
+          "fat": 8.2,
+          "usdaId": "s172470"
+        },
+        {
+          "name": "Banana",
+          "amount": "3/4 medium",
+          "grams": 90.0,
+          "kcal": 80.1,
+          "protein": 1.0,
+          "carbs": 20.5,
+          "fat": 0.3,
+          "usdaId": "s173944"
+        }
+      ],
+      "kcal": 346.2,
+      "protein": 10.6,
+      "carbs": 52.9,
+      "fat": 12.1,
+      "source": "usda"
+    },
+    {
+      "id": "eggs-and-toast",
+      "name": "Eggs and whole-wheat toast",
+      "meals": [
+        "breakfast"
+      ],
+      "tags": [
+        "breakfast"
+      ],
+      "summary": "Scrambled eggs with a slice of whole-wheat toast.",
+      "minutes": 10,
+      "steps": [
+        "Scramble the eggs in the oil.",
+        "Toast the bread and serve it on the side."
+      ],
+      "ingredients": [
+        {
+          "name": "Scrambled eggs",
+          "amount": "2 large eggs",
+          "grams": 100.0,
+          "kcal": 149.0,
+          "protein": 10.0,
+          "carbs": 1.6,
+          "fat": 11.0,
+          "usdaId": "s172187"
+        },
+        {
+          "name": "Whole-wheat bread",
+          "amount": "1 slice",
+          "grams": 43.0,
+          "kcal": 108.4,
+          "protein": 5.3,
+          "carbs": 18.4,
+          "fat": 1.5,
+          "usdaId": "s172688"
+        },
+        {
+          "name": "Olive oil",
+          "amount": "1 tsp",
+          "grams": 5.0,
+          "kcal": 44.2,
+          "protein": 0.0,
+          "carbs": 0.0,
+          "fat": 5.0,
+          "usdaId": "s171413"
+        }
+      ],
+      "kcal": 301.6,
+      "protein": 15.3,
+      "carbs": 20.0,
+      "fat": 17.5,
+      "source": "usda"
+    },
+    {
+      "id": "egg-white-oats",
+      "name": "Egg-white oats",
+      "meals": [
+        "breakfast"
+      ],
+      "tags": [
+        "high-protein",
+        "breakfast"
+      ],
+      "summary": "Cooked oats with egg whites scrambled on the side.",
+      "minutes": 12,
+      "steps": [
+        "Heat the oats.",
+        "Scramble the egg whites in a nonstick pan.",
+        "Serve them together."
+      ],
+      "ingredients": [
+        {
+          "name": "Cooked oats",
+          "amount": "3/4 cup cooked",
+          "grams": 200.0,
+          "kcal": 142.0,
+          "protein": 5.0,
+          "carbs": 24.0,
+          "fat": 3.0,
+          "usdaId": "s173905"
+        },
+        {
+          "name": "Egg whites",
+          "amount": "4 large whites",
+          "grams": 132.0,
+          "kcal": 68.6,
+          "protein": 14.4,
+          "carbs": 0.9,
+          "fat": 0.3,
+          "usdaId": "s172183"
+        }
+      ],
+      "kcal": 210.6,
+      "protein": 19.4,
+      "carbs": 24.9,
+      "fat": 3.3,
+      "source": "usda"
+    },
+    {
+      "id": "chicken-rice-bowl",
+      "name": "Chicken rice bowl",
+      "meals": [
+        "lunch",
+        "dinner"
+      ],
+      "tags": [
+        "high-protein",
+        "lunch",
+        "dinner"
+      ],
+      "summary": "Roasted chicken breast, rice, and broccoli.",
+      "minutes": 20,
+      "steps": [
+        "Warm the chicken, rice, and broccoli.",
+        "Toss with the oil, salt, and pepper."
+      ],
+      "ingredients": [
+        {
+          "name": "Roasted chicken breast",
+          "amount": "5 oz",
+          "grams": 140.0,
+          "kcal": 231.0,
+          "protein": 43.4,
+          "carbs": 0.0,
+          "fat": 5.0,
+          "usdaId": "s171477"
+        },
+        {
+          "name": "Cooked white rice",
+          "amount": "3/4 cup",
+          "grams": 150.0,
+          "kcal": 195.0,
+          "protein": 4.1,
+          "carbs": 42.3,
+          "fat": 0.5,
+          "usdaId": "s168878"
+        },
+        {
+          "name": "Cooked broccoli",
+          "amount": "1 cup",
+          "grams": 100.0,
+          "kcal": 35.0,
+          "protein": 2.4,
+          "carbs": 7.2,
+          "fat": 0.4,
+          "usdaId": "s169967"
+        },
+        {
+          "name": "Olive oil",
+          "amount": "1 tsp",
+          "grams": 5.0,
+          "kcal": 44.2,
+          "protein": 0.0,
+          "carbs": 0.0,
+          "fat": 5.0,
+          "usdaId": "s171413"
+        }
+      ],
+      "kcal": 505.2,
+      "protein": 49.9,
+      "carbs": 49.5,
+      "fat": 10.9,
+      "source": "usda"
+    },
+    {
+      "id": "turkey-taco-bowl",
+      "name": "Turkey taco bowl",
+      "meals": [
+        "lunch",
+        "dinner"
+      ],
+      "tags": [
+        "high-protein",
+        "lunch",
+        "dinner"
+      ],
+      "summary": "Lean ground turkey with beans, corn, salsa, and romaine.",
+      "minutes": 20,
+      "steps": [
+        "Warm the turkey, beans, and corn.",
+        "Spoon over romaine and top with salsa."
+      ],
+      "ingredients": [
+        {
+          "name": "Lean ground turkey, cooked",
+          "amount": "4 oz",
+          "grams": 120.0,
+          "kcal": 255.6,
+          "protein": 32.5,
+          "carbs": 0.0,
+          "fat": 13.9,
+          "usdaId": "s172851"
+        },
+        {
+          "name": "Black beans",
+          "amount": "1/2 cup",
+          "grams": 90.0,
+          "kcal": 118.8,
+          "protein": 8.0,
+          "carbs": 21.3,
+          "fat": 0.5,
+          "usdaId": "s173735"
+        },
+        {
+          "name": "Corn",
+          "amount": "1/2 cup",
+          "grams": 80.0,
+          "kcal": 76.8,
+          "protein": 2.7,
+          "carbs": 16.8,
+          "fat": 1.2,
+          "usdaId": "s169999"
+        },
+        {
+          "name": "Salsa",
+          "amount": "3 tbsp",
+          "grams": 50.0,
+          "kcal": 14.5,
+          "protein": 0.8,
+          "carbs": 3.3,
+          "fat": 0.1,
+          "usdaId": "s174524"
+        },
+        {
+          "name": "Romaine",
+          "amount": "1 1/2 cups",
+          "grams": 40.0,
+          "kcal": 6.8,
+          "protein": 0.5,
+          "carbs": 1.3,
+          "fat": 0.1,
+          "usdaId": "s169247"
+        }
+      ],
+      "kcal": 472.5,
+      "protein": 44.5,
+      "carbs": 42.7,
+      "fat": 15.8,
+      "source": "usda"
+    },
+    {
+      "id": "tuna-salad-plate",
+      "name": "Tuna salad plate",
+      "meals": [
+        "lunch"
+      ],
+      "tags": [
+        "high-protein",
+        "lunch"
+      ],
+      "summary": "Canned tuna with cucumber, tomato, romaine, and a teaspoon of oil.",
+      "minutes": 10,
+      "steps": [
+        "Drain the tuna and break it up.",
+        "Toss with the vegetables and oil."
+      ],
+      "ingredients": [
+        {
+          "name": "Tuna in water, drained",
+          "amount": "1 can",
+          "grams": 112.0,
+          "kcal": 129.9,
+          "protein": 28.6,
+          "carbs": 0.0,
+          "fat": 0.9,
+          "usdaId": "s171986"
+        },
+        {
+          "name": "Cucumber",
+          "amount": "1/2 cup",
+          "grams": 80.0,
+          "kcal": 12.0,
+          "protein": 0.6,
+          "carbs": 2.9,
+          "fat": 0.1,
+          "usdaId": "s168409"
+        },
+        {
+          "name": "Tomato",
+          "amount": "1/2 medium",
+          "grams": 80.0,
+          "kcal": 14.4,
+          "protein": 0.7,
+          "carbs": 3.1,
+          "fat": 0.2,
+          "usdaId": "s170457"
+        },
+        {
+          "name": "Romaine",
+          "amount": "1 1/2 cups",
+          "grams": 40.0,
+          "kcal": 6.8,
+          "protein": 0.5,
+          "carbs": 1.3,
+          "fat": 0.1,
+          "usdaId": "s169247"
+        },
+        {
+          "name": "Olive oil",
+          "amount": "1 tsp",
+          "grams": 5.0,
+          "kcal": 44.2,
+          "protein": 0.0,
+          "carbs": 0.0,
+          "fat": 5.0,
+          "usdaId": "s171413"
+        }
+      ],
+      "kcal": 207.3,
+      "protein": 30.4,
+      "carbs": 7.3,
+      "fat": 6.3,
+      "source": "usda"
+    },
+    {
+      "id": "lentil-spinach-bowl",
+      "name": "Lentil spinach bowl",
+      "meals": [
+        "lunch",
+        "dinner"
+      ],
+      "tags": [
+        "lunch",
+        "dinner"
+      ],
+      "summary": "Cooked lentils with spinach, tomato, and olive oil.",
+      "minutes": 15,
+      "steps": [
+        "Warm the lentils with the tomato.",
+        "Stir in the spinach until it wilts, then add the oil."
+      ],
+      "ingredients": [
+        {
+          "name": "Cooked lentils",
+          "amount": "1 cup",
+          "grams": 200.0,
+          "kcal": 232.0,
+          "protein": 18.0,
+          "carbs": 40.2,
+          "fat": 0.8,
+          "usdaId": "s172421"
+        },
+        {
+          "name": "Spinach",
+          "amount": "1 1/3 cups",
+          "grams": 40.0,
+          "kcal": 9.2,
+          "protein": 1.2,
+          "carbs": 1.4,
+          "fat": 0.2,
+          "usdaId": "s168462"
+        },
+        {
+          "name": "Tomato",
+          "amount": "1/2 medium",
+          "grams": 80.0,
+          "kcal": 14.4,
+          "protein": 0.7,
+          "carbs": 3.1,
+          "fat": 0.2,
+          "usdaId": "s170457"
+        },
+        {
+          "name": "Olive oil",
+          "amount": "1 tsp",
+          "grams": 5.0,
+          "kcal": 44.2,
+          "protein": 0.0,
+          "carbs": 0.0,
+          "fat": 5.0,
+          "usdaId": "s171413"
+        }
+      ],
+      "kcal": 299.8,
+      "protein": 19.9,
+      "carbs": 44.7,
+      "fat": 6.2,
+      "source": "usda"
+    },
+    {
+      "id": "chicken-tortilla",
+      "name": "Chicken tortilla",
+      "meals": [
+        "lunch"
+      ],
+      "tags": [
+        "high-protein",
+        "lunch"
+      ],
+      "summary": "Roasted chicken in a flour tortilla with tomato and romaine.",
+      "minutes": 10,
+      "steps": [
+        "Warm the tortilla.",
+        "Fill it with chicken, tomato, romaine, and a drizzle of oil."
+      ],
+      "ingredients": [
+        {
+          "name": "Roasted chicken breast",
+          "amount": "4 oz",
+          "grams": 120.0,
+          "kcal": 198.0,
+          "protein": 37.2,
+          "carbs": 0.0,
+          "fat": 4.3,
+          "usdaId": "s171477"
+        },
+        {
+          "name": "Flour tortilla",
+          "amount": "1 (8 inch)",
+          "grams": 49.0,
+          "kcal": 145.5,
+          "protein": 3.9,
+          "carbs": 24.2,
+          "fat": 3.7,
+          "usdaId": "s167535"
+        },
+        {
+          "name": "Tomato",
+          "amount": "1/3 medium",
+          "grams": 50.0,
+          "kcal": 9.0,
+          "protein": 0.5,
+          "carbs": 2.0,
+          "fat": 0.1,
+          "usdaId": "s170457"
+        },
+        {
+          "name": "Romaine",
+          "amount": "3/4 cup",
+          "grams": 20.0,
+          "kcal": 3.4,
+          "protein": 0.2,
+          "carbs": 0.7,
+          "fat": 0.1,
+          "usdaId": "s169247"
+        },
+        {
+          "name": "Olive oil",
+          "amount": "1 tsp",
+          "grams": 5.0,
+          "kcal": 44.2,
+          "protein": 0.0,
+          "carbs": 0.0,
+          "fat": 5.0,
+          "usdaId": "s171413"
+        }
+      ],
+      "kcal": 400.1,
+      "protein": 41.8,
+      "carbs": 26.9,
+      "fat": 13.2,
+      "source": "usda"
+    },
+    {
+      "id": "chickpea-quinoa-bowl",
+      "name": "Chickpea quinoa bowl",
+      "meals": [
+        "lunch",
+        "dinner"
+      ],
+      "tags": [
+        "lunch",
+        "dinner"
+      ],
+      "summary": "Chickpeas and quinoa with cucumber and red pepper.",
+      "minutes": 15,
+      "steps": [
+        "Warm the chickpeas and quinoa.",
+        "Fold in the cucumber, pepper, and oil."
+      ],
+      "ingredients": [
+        {
+          "name": "Cooked chickpeas",
+          "amount": "3/4 cup",
+          "grams": 150.0,
+          "kcal": 246.0,
+          "protein": 13.4,
+          "carbs": 41.1,
+          "fat": 3.9,
+          "usdaId": "s173799"
+        },
+        {
+          "name": "Cooked quinoa",
+          "amount": "3/4 cup",
+          "grams": 140.0,
+          "kcal": 168.0,
+          "protein": 6.2,
+          "carbs": 29.8,
+          "fat": 2.7,
+          "usdaId": "s168917"
+        },
+        {
+          "name": "Cucumber",
+          "amount": "1/2 cup",
+          "grams": 80.0,
+          "kcal": 12.0,
+          "protein": 0.6,
+          "carbs": 2.9,
+          "fat": 0.1,
+          "usdaId": "s168409"
+        },
+        {
+          "name": "Red bell pepper",
+          "amount": "1/2 medium",
+          "grams": 60.0,
+          "kcal": 15.6,
+          "protein": 0.6,
+          "carbs": 3.6,
+          "fat": 0.2,
+          "usdaId": "s170108"
+        },
+        {
+          "name": "Olive oil",
+          "amount": "1 tsp",
+          "grams": 5.0,
+          "kcal": 44.2,
+          "protein": 0.0,
+          "carbs": 0.0,
+          "fat": 5.0,
+          "usdaId": "s171413"
+        }
+      ],
+      "kcal": 485.8,
+      "protein": 20.8,
+      "carbs": 77.4,
+      "fat": 11.9,
+      "source": "usda"
+    },
+    {
+      "id": "turkey-cheese-rollups",
+      "name": "Turkey and cheese roll-ups",
+      "meals": [
+        "lunch",
+        "snack"
+      ],
+      "tags": [
+        "high-protein",
+        "lunch",
+        "snack"
+      ],
+      "summary": "Deli turkey rolled with part-skim mozzarella and cucumber.",
+      "minutes": 5,
+      "steps": [
+        "Lay out the turkey.",
+        "Add cheese and cucumber, then roll."
+      ],
+      "ingredients": [
+        {
+          "name": "Deli turkey breast",
+          "amount": "3 oz",
+          "grams": 85.0,
+          "kcal": 92.7,
+          "protein": 18.5,
+          "carbs": 3.0,
+          "fat": 0.7,
+          "usdaId": "s174572"
+        },
+        {
+          "name": "Part-skim mozzarella",
+          "amount": "1 oz",
+          "grams": 28.0,
+          "kcal": 71.1,
+          "protein": 6.8,
+          "carbs": 0.8,
+          "fat": 4.5,
+          "usdaId": "s170847"
+        },
+        {
+          "name": "Cucumber",
+          "amount": "1/3 cup",
+          "grams": 60.0,
+          "kcal": 9.0,
+          "protein": 0.4,
+          "carbs": 2.2,
+          "fat": 0.1,
+          "usdaId": "s168409"
+        }
+      ],
+      "kcal": 172.8,
+      "protein": 25.7,
+      "carbs": 6.0,
+      "fat": 5.3,
+      "source": "usda"
+    },
+    {
+      "id": "salmon-rice-broccoli",
+      "name": "Salmon, rice, and broccoli",
+      "meals": [
+        "dinner"
+      ],
+      "tags": [
+        "dinner"
+      ],
+      "summary": "Cooked salmon with rice and broccoli.",
+      "minutes": 25,
+      "steps": [
+        "Cook or warm the salmon, rice, and broccoli.",
+        "Drizzle the salmon with the oil."
+      ],
+      "ingredients": [
+        {
+          "name": "Cooked salmon",
+          "amount": "4.5 oz",
+          "grams": 130.0,
+          "kcal": 267.8,
+          "protein": 28.7,
+          "carbs": 0.0,
+          "fat": 16.0,
+          "usdaId": "s175168"
+        },
+        {
+          "name": "Cooked white rice",
+          "amount": "3/4 cup",
+          "grams": 150.0,
+          "kcal": 195.0,
+          "protein": 4.1,
+          "carbs": 42.3,
+          "fat": 0.5,
+          "usdaId": "s168878"
+        },
+        {
+          "name": "Cooked broccoli",
+          "amount": "1 cup",
+          "grams": 120.0,
+          "kcal": 42.0,
+          "protein": 2.9,
+          "carbs": 8.6,
+          "fat": 0.5,
+          "usdaId": "s169967"
+        },
+        {
+          "name": "Olive oil",
+          "amount": "1 tsp",
+          "grams": 4.0,
+          "kcal": 35.4,
+          "protein": 0.0,
+          "carbs": 0.0,
+          "fat": 4.0,
+          "usdaId": "s171413"
+        }
+      ],
+      "kcal": 540.2,
+      "protein": 35.7,
+      "carbs": 50.9,
+      "fat": 21.0,
+      "source": "usda"
+    },
+    {
+      "id": "beef-stir-fry",
+      "name": "Lean beef stir-fry",
+      "meals": [
+        "dinner"
+      ],
+      "tags": [
+        "high-protein",
+        "dinner"
+      ],
+      "summary": "93% lean beef with broccoli, pepper, and rice.",
+      "minutes": 25,
+      "steps": [
+        "Stir-fry the beef, then the broccoli and pepper, using the oil.",
+        "Serve over the rice."
+      ],
+      "ingredients": [
+        {
+          "name": "Lean ground beef, cooked",
+          "amount": "4 oz",
+          "grams": 120.0,
+          "kcal": 250.8,
+          "protein": 34.7,
+          "carbs": 0.0,
+          "fat": 11.4,
+          "usdaId": "s174755"
+        },
+        {
+          "name": "Cooked broccoli",
+          "amount": "1 cup",
+          "grams": 120.0,
+          "kcal": 42.0,
+          "protein": 2.9,
+          "carbs": 8.6,
+          "fat": 0.5,
+          "usdaId": "s169967"
+        },
+        {
+          "name": "Red bell pepper",
+          "amount": "2/3 medium",
+          "grams": 80.0,
+          "kcal": 20.8,
+          "protein": 0.8,
+          "carbs": 4.8,
+          "fat": 0.2,
+          "usdaId": "s170108"
+        },
+        {
+          "name": "Cooked white rice",
+          "amount": "3/4 cup",
+          "grams": 140.0,
+          "kcal": 182.0,
+          "protein": 3.8,
+          "carbs": 39.5,
+          "fat": 0.4,
+          "usdaId": "s168878"
+        },
+        {
+          "name": "Olive oil",
+          "amount": "1 tsp",
+          "grams": 5.0,
+          "kcal": 44.2,
+          "protein": 0.0,
+          "carbs": 0.0,
+          "fat": 5.0,
+          "usdaId": "s171413"
+        }
+      ],
+      "kcal": 539.8,
+      "protein": 42.2,
+      "carbs": 52.9,
+      "fat": 17.5,
+      "source": "usda"
+    },
+    {
+      "id": "chicken-sweet-potato",
+      "name": "Chicken and sweet potato",
+      "meals": [
+        "dinner"
+      ],
+      "tags": [
+        "high-protein",
+        "dinner"
+      ],
+      "summary": "Roasted chicken breast, baked sweet potato, and green beans.",
+      "minutes": 30,
+      "steps": [
+        "Heat the chicken, sweet potato, and green beans.",
+        "Finish with the oil, salt, and pepper."
+      ],
+      "ingredients": [
+        {
+          "name": "Roasted chicken breast",
+          "amount": "5 oz",
+          "grams": 140.0,
+          "kcal": 231.0,
+          "protein": 43.4,
+          "carbs": 0.0,
+          "fat": 5.0,
+          "usdaId": "s171477"
+        },
+        {
+          "name": "Baked sweet potato",
+          "amount": "1 medium",
+          "grams": 150.0,
+          "kcal": 135.0,
+          "protein": 3.0,
+          "carbs": 31.1,
+          "fat": 0.2,
+          "usdaId": "s168483"
+        },
+        {
+          "name": "Cooked green beans",
+          "amount": "1 cup",
+          "grams": 100.0,
+          "kcal": 35.0,
+          "protein": 1.9,
+          "carbs": 7.9,
+          "fat": 0.3,
+          "usdaId": "s169141"
+        },
+        {
+          "name": "Olive oil",
+          "amount": "1 tsp",
+          "grams": 4.0,
+          "kcal": 35.4,
+          "protein": 0.0,
+          "carbs": 0.0,
+          "fat": 4.0,
+          "usdaId": "s171413"
+        }
+      ],
+      "kcal": 436.4,
+      "protein": 48.3,
+      "carbs": 39.0,
+      "fat": 9.5,
+      "source": "usda"
+    },
+    {
+      "id": "turkey-chili",
+      "name": "Turkey chili bowl",
+      "meals": [
+        "dinner"
+      ],
+      "tags": [
+        "high-protein",
+        "dinner"
+      ],
+      "summary": "Lean turkey simmered with kidney beans, tomato, onion, and corn.",
+      "minutes": 30,
+      "steps": [
+        "Warm the turkey with onion, tomato, beans, and corn.",
+        "Simmer 10 minutes and season to taste."
+      ],
+      "ingredients": [
+        {
+          "name": "Lean ground turkey, cooked",
+          "amount": "4 oz",
+          "grams": 120.0,
+          "kcal": 255.6,
+          "protein": 32.5,
+          "carbs": 0.0,
+          "fat": 13.9,
+          "usdaId": "s172851"
+        },
+        {
+          "name": "Kidney beans",
+          "amount": "3/4 cup",
+          "grams": 130.0,
+          "kcal": 165.1,
+          "protein": 11.3,
+          "carbs": 29.6,
+          "fat": 0.7,
+          "usdaId": "s173740"
+        },
+        {
+          "name": "Tomato",
+          "amount": "1 medium",
+          "grams": 100.0,
+          "kcal": 18.0,
+          "protein": 0.9,
+          "carbs": 3.9,
+          "fat": 0.2,
+          "usdaId": "s170457"
+        },
+        {
+          "name": "Onion",
+          "amount": "1/4 medium",
+          "grams": 40.0,
+          "kcal": 16.0,
+          "protein": 0.4,
+          "carbs": 3.7,
+          "fat": 0.0,
+          "usdaId": "s170000"
+        },
+        {
+          "name": "Corn",
+          "amount": "1/3 cup",
+          "grams": 60.0,
+          "kcal": 57.6,
+          "protein": 2.0,
+          "carbs": 12.6,
+          "fat": 0.9,
+          "usdaId": "s169999"
+        }
+      ],
+      "kcal": 512.3,
+      "protein": 47.1,
+      "carbs": 49.8,
+      "fat": 15.7,
+      "source": "usda"
+    },
+    {
+      "id": "tofu-stir-fry",
+      "name": "Tofu veggie stir-fry",
+      "meals": [
+        "dinner"
+      ],
+      "tags": [
+        "dinner"
+      ],
+      "summary": "Firm tofu with broccoli, pepper, and brown rice.",
+      "minutes": 25,
+      "steps": [
+        "Sear the tofu in half the oil.",
+        "Add broccoli and pepper with the rest of the oil.",
+        "Serve over brown rice."
+      ],
+      "ingredients": [
+        {
+          "name": "Firm tofu",
+          "amount": "6 oz",
+          "grams": 180.0,
+          "kcal": 140.4,
+          "protein": 16.2,
+          "carbs": 5.2,
+          "fat": 7.6,
+          "usdaId": "s172448"
+        },
+        {
+          "name": "Cooked broccoli",
+          "amount": "1 cup",
+          "grams": 120.0,
+          "kcal": 42.0,
+          "protein": 2.9,
+          "carbs": 8.6,
+          "fat": 0.5,
+          "usdaId": "s169967"
+        },
+        {
+          "name": "Red bell pepper",
+          "amount": "2/3 medium",
+          "grams": 80.0,
+          "kcal": 20.8,
+          "protein": 0.8,
+          "carbs": 4.8,
+          "fat": 0.2,
+          "usdaId": "s170108"
+        },
+        {
+          "name": "Cooked brown rice",
+          "amount": "3/4 cup",
+          "grams": 150.0,
+          "kcal": 184.5,
+          "protein": 4.1,
+          "carbs": 38.4,
+          "fat": 1.5,
+          "usdaId": "s169704"
+        },
+        {
+          "name": "Olive oil",
+          "amount": "1 1/2 tsp",
+          "grams": 6.0,
+          "kcal": 53.0,
+          "protein": 0.0,
+          "carbs": 0.0,
+          "fat": 6.0,
+          "usdaId": "s171413"
+        }
+      ],
+      "kcal": 440.7,
+      "protein": 24.0,
+      "carbs": 57.0,
+      "fat": 15.8,
+      "source": "usda"
+    },
+    {
+      "id": "pork-potato-plate",
+      "name": "Pork tenderloin plate",
+      "meals": [
+        "dinner"
+      ],
+      "tags": [
+        "high-protein",
+        "dinner"
+      ],
+      "summary": "Roasted pork tenderloin with potato and green beans.",
+      "minutes": 30,
+      "steps": [
+        "Heat the pork, potato, and green beans.",
+        "Drizzle with the oil."
+      ],
+      "ingredients": [
+        {
+          "name": "Roasted pork tenderloin",
+          "amount": "5 oz",
+          "grams": 140.0,
+          "kcal": 205.8,
+          "protein": 36.4,
+          "carbs": 0.0,
+          "fat": 5.6,
+          "usdaId": "s167905"
+        },
+        {
+          "name": "Boiled potato",
+          "amount": "1 medium",
+          "grams": 180.0,
+          "kcal": 154.8,
+          "protein": 3.1,
+          "carbs": 36.0,
+          "fat": 0.2,
+          "usdaId": "s170440"
+        },
+        {
+          "name": "Cooked green beans",
+          "amount": "1 cup",
+          "grams": 100.0,
+          "kcal": 35.0,
+          "protein": 1.9,
+          "carbs": 7.9,
+          "fat": 0.3,
+          "usdaId": "s169141"
+        },
+        {
+          "name": "Olive oil",
+          "amount": "1 tsp",
+          "grams": 4.0,
+          "kcal": 35.4,
+          "protein": 0.0,
+          "carbs": 0.0,
+          "fat": 4.0,
+          "usdaId": "s171413"
+        }
+      ],
+      "kcal": 431.0,
+      "protein": 41.4,
+      "carbs": 43.9,
+      "fat": 10.1,
+      "source": "usda"
+    },
+    {
+      "id": "shrimp-fajitas",
+      "name": "Shrimp fajita plate",
+      "meals": [
+        "dinner"
+      ],
+      "tags": [
+        "high-protein",
+        "dinner"
+      ],
+      "summary": "Cooked shrimp with pepper, onion, corn tortillas, and salsa.",
+      "minutes": 20,
+      "steps": [
+        "Warm the shrimp with pepper and onion in the oil.",
+        "Serve with tortillas and salsa."
+      ],
+      "ingredients": [
+        {
+          "name": "Cooked shrimp",
+          "amount": "5 oz",
+          "grams": 140.0,
+          "kcal": 138.6,
+          "protein": 33.6,
+          "carbs": 0.3,
+          "fat": 0.4,
+          "usdaId": "s175180"
+        },
+        {
+          "name": "Red bell pepper",
+          "amount": "1 medium",
+          "grams": 100.0,
+          "kcal": 26.0,
+          "protein": 1.0,
+          "carbs": 6.0,
+          "fat": 0.3,
+          "usdaId": "s170108"
+        },
+        {
+          "name": "Onion",
+          "amount": "1/3 medium",
+          "grams": 50.0,
+          "kcal": 20.0,
+          "protein": 0.6,
+          "carbs": 4.7,
+          "fat": 0.1,
+          "usdaId": "s170000"
+        },
+        {
+          "name": "Corn tortillas",
+          "amount": "2 tortillas",
+          "grams": 48.0,
+          "kcal": 104.6,
+          "protein": 2.7,
+          "carbs": 21.4,
+          "fat": 1.4,
+          "usdaId": "s175036"
+        },
+        {
+          "name": "Salsa",
+          "amount": "2 tbsp",
+          "grams": 40.0,
+          "kcal": 11.6,
+          "protein": 0.6,
+          "carbs": 2.6,
+          "fat": 0.1,
+          "usdaId": "s174524"
+        },
+        {
+          "name": "Olive oil",
+          "amount": "1 tsp",
+          "grams": 4.0,
+          "kcal": 35.4,
+          "protein": 0.0,
+          "carbs": 0.0,
+          "fat": 4.0,
+          "usdaId": "s171413"
+        }
+      ],
+      "kcal": 336.2,
+      "protein": 38.5,
+      "carbs": 35.0,
+      "fat": 6.3,
+      "source": "usda"
+    },
+    {
+      "id": "cod-potatoes",
+      "name": "Cod and potatoes",
+      "meals": [
+        "dinner"
+      ],
+      "tags": [
+        "high-protein",
+        "dinner"
+      ],
+      "summary": "Baked cod with potato and green beans.",
+      "minutes": 25,
+      "steps": [
+        "Heat the cod, potato, and green beans.",
+        "Drizzle the fish with the oil and season."
+      ],
+      "ingredients": [
+        {
+          "name": "Cooked cod",
+          "amount": "5.5 oz",
+          "grams": 160.0,
+          "kcal": 168.0,
+          "protein": 36.5,
+          "carbs": 0.0,
+          "fat": 1.4,
+          "usdaId": "s171956"
+        },
+        {
+          "name": "Boiled potato",
+          "amount": "1 medium",
+          "grams": 180.0,
+          "kcal": 154.8,
+          "protein": 3.1,
+          "carbs": 36.0,
+          "fat": 0.2,
+          "usdaId": "s170440"
+        },
+        {
+          "name": "Cooked green beans",
+          "amount": "1 cup",
+          "grams": 100.0,
+          "kcal": 35.0,
+          "protein": 1.9,
+          "carbs": 7.9,
+          "fat": 0.3,
+          "usdaId": "s169141"
+        },
+        {
+          "name": "Olive oil",
+          "amount": "1 tsp",
+          "grams": 5.0,
+          "kcal": 44.2,
+          "protein": 0.0,
+          "carbs": 0.0,
+          "fat": 5.0,
+          "usdaId": "s171413"
+        }
+      ],
+      "kcal": 402.0,
+      "protein": 41.5,
+      "carbs": 43.9,
+      "fat": 6.9,
+      "source": "usda"
+    },
+    {
+      "id": "chicken-broccoli",
+      "name": "Chicken and broccoli",
+      "meals": [
+        "lunch",
+        "dinner"
+      ],
+      "tags": [
+        "high-protein",
+        "lunch",
+        "dinner"
+      ],
+      "summary": "A bigger chicken portion with broccoli and no rice.",
+      "minutes": 15,
+      "steps": [
+        "Warm the chicken and broccoli.",
+        "Toss with the oil."
+      ],
+      "ingredients": [
+        {
+          "name": "Roasted chicken breast",
+          "amount": "6 oz",
+          "grams": 180.0,
+          "kcal": 297.0,
+          "protein": 55.8,
+          "carbs": 0.0,
+          "fat": 6.5,
+          "usdaId": "s171477"
+        },
+        {
+          "name": "Cooked broccoli",
+          "amount": "1 1/2 cups",
+          "grams": 150.0,
+          "kcal": 52.5,
+          "protein": 3.6,
+          "carbs": 10.8,
+          "fat": 0.6,
+          "usdaId": "s169967"
+        },
+        {
+          "name": "Olive oil",
+          "amount": "1 tsp",
+          "grams": 5.0,
+          "kcal": 44.2,
+          "protein": 0.0,
+          "carbs": 0.0,
+          "fat": 5.0,
+          "usdaId": "s171413"
+        }
+      ],
+      "kcal": 393.7,
+      "protein": 59.4,
+      "carbs": 10.8,
+      "fat": 12.1,
+      "source": "usda"
+    },
+    {
+      "id": "tilapia-rice",
+      "name": "Tilapia and rice",
+      "meals": [
+        "dinner"
+      ],
+      "tags": [
+        "high-protein",
+        "dinner"
+      ],
+      "summary": "Cooked tilapia with rice and broccoli.",
+      "minutes": 20,
+      "steps": [
+        "Warm the tilapia, rice, and broccoli.",
+        "Season the fish and add the oil."
+      ],
+      "ingredients": [
+        {
+          "name": "Cooked tilapia",
+          "amount": "5.5 oz",
+          "grams": 160.0,
+          "kcal": 204.8,
+          "protein": 41.8,
+          "carbs": 0.0,
+          "fat": 4.2,
+          "usdaId": "s175177"
+        },
+        {
+          "name": "Cooked white rice",
+          "amount": "3/4 cup",
+          "grams": 140.0,
+          "kcal": 182.0,
+          "protein": 3.8,
+          "carbs": 39.5,
+          "fat": 0.4,
+          "usdaId": "s168878"
+        },
+        {
+          "name": "Cooked broccoli",
+          "amount": "3/4 cup",
+          "grams": 80.0,
+          "kcal": 28.0,
+          "protein": 1.9,
+          "carbs": 5.8,
+          "fat": 0.3,
+          "usdaId": "s169967"
+        },
+        {
+          "name": "Olive oil",
+          "amount": "1 tsp",
+          "grams": 4.0,
+          "kcal": 35.4,
+          "protein": 0.0,
+          "carbs": 0.0,
+          "fat": 4.0,
+          "usdaId": "s171413"
+        }
+      ],
+      "kcal": 450.2,
+      "protein": 47.5,
+      "carbs": 45.3,
+      "fat": 8.9,
+      "source": "usda"
+    },
+    {
+      "id": "tuna-egg-plate",
+      "name": "Tuna and egg plate",
+      "meals": [
+        "lunch",
+        "snack"
+      ],
+      "tags": [
+        "high-protein",
+        "lunch",
+        "snack"
+      ],
+      "summary": "Tuna, a hard-boiled egg, and cucumber.",
+      "minutes": 5,
+      "steps": [
+        "Plate the tuna, egg, and cucumber."
+      ],
+      "ingredients": [
+        {
+          "name": "Tuna in water, drained",
+          "amount": "3 oz",
+          "grams": 85.0,
+          "kcal": 98.6,
+          "protein": 21.7,
+          "carbs": 0.0,
+          "fat": 0.7,
+          "usdaId": "s171986"
+        },
+        {
+          "name": "Hard-boiled egg",
+          "amount": "1 large",
+          "grams": 50.0,
+          "kcal": 77.5,
+          "protein": 6.3,
+          "carbs": 0.6,
+          "fat": 5.3,
+          "usdaId": "s173424"
+        },
+        {
+          "name": "Cucumber",
+          "amount": "1/2 cup",
+          "grams": 80.0,
+          "kcal": 12.0,
+          "protein": 0.6,
+          "carbs": 2.9,
+          "fat": 0.1,
+          "usdaId": "s168409"
+        }
+      ],
+      "kcal": 188.1,
+      "protein": 28.6,
+      "carbs": 3.5,
+      "fat": 6.1,
+      "source": "usda"
+    },
+    {
+      "id": "apple-peanut-butter",
+      "name": "Apple and peanut butter",
+      "meals": [
+        "snack"
+      ],
+      "tags": [
+        "snack"
+      ],
+      "summary": "A medium apple with a tablespoon of peanut butter.",
+      "minutes": 3,
+      "steps": [
+        "Slice the apple and serve it with the peanut butter."
+      ],
+      "ingredients": [
+        {
+          "name": "Apple",
+          "amount": "1 medium",
+          "grams": 182.0,
+          "kcal": 94.6,
+          "protein": 0.5,
+          "carbs": 25.1,
+          "fat": 0.4,
+          "usdaId": "s171688"
+        },
+        {
+          "name": "Peanut butter",
+          "amount": "1 tbsp",
+          "grams": 16.0,
+          "kcal": 95.7,
+          "protein": 3.6,
+          "carbs": 3.6,
+          "fat": 8.2,
+          "usdaId": "s172470"
+        }
+      ],
+      "kcal": 190.3,
+      "protein": 4.1,
+      "carbs": 28.7,
+      "fat": 8.6,
+      "source": "usda"
+    },
+    {
+      "id": "hummus-carrots",
+      "name": "Hummus and carrots",
+      "meals": [
+        "snack"
+      ],
+      "tags": [
+        "snack"
+      ],
+      "summary": "Carrot sticks with a few tablespoons of hummus.",
+      "minutes": 3,
+      "steps": [
+        "Slice the carrots and serve with hummus."
+      ],
+      "ingredients": [
+        {
+          "name": "Hummus",
+          "amount": "2 1/2 tbsp",
+          "grams": 40.0,
+          "kcal": 94.8,
+          "protein": 3.1,
+          "carbs": 6.0,
+          "fat": 7.1,
+          "usdaId": "s174289"
+        },
+        {
+          "name": "Carrots",
+          "amount": "1 cup sticks",
+          "grams": 100.0,
+          "kcal": 41.0,
+          "protein": 0.9,
+          "carbs": 9.6,
+          "fat": 0.2,
+          "usdaId": "s170393"
+        }
+      ],
+      "kcal": 135.8,
+      "protein": 4.0,
+      "carbs": 15.6,
+      "fat": 7.3,
+      "source": "usda"
+    },
+    {
+      "id": "edamame-cup",
+      "name": "Edamame",
+      "meals": [
+        "snack"
+      ],
+      "tags": [
+        "high-protein",
+        "snack"
+      ],
+      "summary": "A cup of prepared edamame.",
+      "minutes": 8,
+      "steps": [
+        "Steam or microwave the edamame.",
+        "Sprinkle with a little salt if you want."
+      ],
+      "ingredients": [
+        {
+          "name": "Prepared edamame",
+          "amount": "1 cup",
+          "grams": 120.0,
+          "kcal": 145.2,
+          "protein": 14.3,
+          "carbs": 10.7,
+          "fat": 6.2,
+          "usdaId": "s168411"
+        }
+      ],
+      "kcal": 145.2,
+      "protein": 14.3,
+      "carbs": 10.7,
+      "fat": 6.2,
+      "source": "usda"
+    },
+    {
+      "id": "yogurt-honey",
+      "name": "Yogurt and honey",
+      "meals": [
+        "breakfast",
+        "snack"
+      ],
+      "tags": [
+        "high-protein",
+        "breakfast",
+        "snack"
+      ],
+      "summary": "Nonfat Greek yogurt with a spoon of honey.",
+      "minutes": 2,
+      "steps": [
+        "Stir the honey into the yogurt."
+      ],
+      "ingredients": [
+        {
+          "name": "Nonfat Greek yogurt",
+          "amount": "2/3 cup",
+          "grams": 170.0,
+          "kcal": 103.7,
+          "protein": 17.5,
+          "carbs": 6.1,
+          "fat": 0.7,
+          "usdaId": "f330137"
+        },
+        {
+          "name": "Honey",
+          "amount": "2 tsp",
+          "grams": 10.0,
+          "kcal": 30.4,
+          "protein": 0.0,
+          "carbs": 8.2,
+          "fat": 0.0,
+          "usdaId": "s169640"
+        }
+      ],
+      "kcal": 134.1,
+      "protein": 17.5,
+      "carbs": 14.3,
+      "fat": 0.7,
+      "source": "usda"
+    },
+    {
+      "id": "banana-skim-milk",
+      "name": "Banana and skim milk",
+      "meals": [
+        "snack"
+      ],
+      "tags": [
+        "snack"
+      ],
+      "summary": "A banana with a glass of skim milk.",
+      "minutes": 2,
+      "steps": [
+        "Pour the milk and eat it with the banana."
+      ],
+      "ingredients": [
+        {
+          "name": "Banana",
+          "amount": "1 medium",
+          "grams": 118.0,
+          "kcal": 105.0,
+          "protein": 1.3,
+          "carbs": 26.9,
+          "fat": 0.4,
+          "usdaId": "s173944"
+        },
+        {
+          "name": "Skim milk",
+          "amount": "1 cup",
+          "grams": 245.0,
+          "kcal": 83.3,
+          "protein": 8.3,
+          "carbs": 12.3,
+          "fat": 0.2,
+          "usdaId": "s171269"
+        }
+      ],
+      "kcal": 188.3,
+      "protein": 9.6,
+      "carbs": 39.2,
+      "fat": 0.6,
+      "source": "usda"
+    },
+    {
+      "id": "rice-cake-cottage",
+      "name": "Cottage cheese rice cakes",
+      "meals": [
+        "snack"
+      ],
+      "tags": [
+        "high-protein",
+        "snack"
+      ],
+      "summary": "Two plain rice cakes with low-fat cottage cheese.",
+      "minutes": 3,
+      "steps": [
+        "Spread the cottage cheese on the rice cakes."
+      ],
+      "ingredients": [
+        {
+          "name": "Plain rice cakes",
+          "amount": "2 cakes",
+          "grams": 18.0,
+          "kcal": 69.7,
+          "protein": 1.5,
+          "carbs": 14.7,
+          "fat": 0.5,
+          "usdaId": "s170250"
+        },
+        {
+          "name": "Low-fat cottage cheese",
+          "amount": "1/2 cup",
+          "grams": 120.0,
+          "kcal": 97.2,
+          "protein": 12.5,
+          "carbs": 5.8,
+          "fat": 2.8,
+          "usdaId": "s172182"
+        }
+      ],
+      "kcal": 166.9,
+      "protein": 14.0,
+      "carbs": 20.5,
+      "fat": 3.3,
+      "source": "usda"
+    }
+  ]
+}
