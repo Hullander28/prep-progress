@@ -1696,7 +1696,7 @@
         '<p class="soft" style="margin-top:0">Cloud backup is on in this browser. On iPhone, the Home Screen icon is a separate copy and won’t see this sign-in — use this Safari (or Chrome) page for the synced journal. On Android, an installed app usually receives the link itself.</p>' +
         '<button class="btn btn-ghost btn-block" data-act="dismiss-link-note">Got it</button></div>';
     }
-    html += '<div class="card rings-card">';
+    html += '<div class="fold-layout"><div class="fold-meals"><div class="card rings-card">';
     html += '<div class="rings">';
     html += '<div class="ring-wrap">' + ringSVG(kcalPct, "var(--accent)", 160, 13);
     html += '<div class="ring-center"><div class="num">' + fmtKcal(tot.kcal) + "</div>";
@@ -1708,7 +1708,6 @@
     html += "</div></div>";
     html += '<button class="linkish" data-act="goto-journal">Open food journal →</button>';
     html += "</div>";
-    html += renderTodaySuggest();
 
     const d = getDay(dayISO);
     MEALS.forEach((m) => {
@@ -1734,6 +1733,7 @@
       html += '<div class="card"><p class="soft" style="margin:0 0 10px">Want to jot how you felt today?</p>';
       html += '<button class="btn btn-ghost btn-block" data-act="goto-journal">Add a journal note</button></div>';
     }
+    html += '</div><div class="fold-side">' + renderTodaySuggest() + "</div></div>";
     return html;
   }
 
@@ -1829,7 +1829,9 @@
     const today = C.localISODate();
     const title = iso === today ? "Journal" : prettyDate(iso);
     let html = topbar(title, "Your food story, day by day", dateNavBtns().replace(/day-prev/g, "j-prev").replace(/day-next/g, "j-next").replace(/day-today/g, "j-today"));
+    html += '<div class="fold-layout journal-fold">';
     html += renderCalendar(iso);
+    html += '<div class="fold-main">';
     html += '<button type="button" class="btn btn-ghost btn-block" style="margin-bottom:14px" data-act="open-favorites">Favorites, recents, copy yesterday</button>';
     html += '<div class="card rings-card"><div class="row" style="margin-bottom:8px"><h2 style="margin:0">Daily totals</h2>';
     html += '<span class="muted tiny">' + (t ? "vs your targets" : "log a profile to see targets") + "</span></div>";
@@ -1871,6 +1873,7 @@
     html += '<div class="btn-row" style="margin-top:14px">';
     html += '<button class="btn btn-outline" data-act="export-journal-csv">Export journal CSV</button>';
     html += '<button class="btn btn-outline" data-act="export-backup">Backup JSON</button></div>';
+    html += "</div></div>";
     return html;
   }
   function statBox(lbl, val, n, tgt, color) {
@@ -1959,6 +1962,7 @@
       html += '<button class="btn btn-primary btn-block" data-act="new-recipe">New recipe</button></div>';
     } else {
       html += '<button class="btn btn-primary btn-block" data-act="new-recipe" style="margin-bottom:14px">New recipe</button>';
+      html += '<div class="prep-grid">';
       state.recipes.forEach((r) => {
         const per = C.recipePerServing(r.items || [], r.servings || 1);
         const favKey = "recipe:" + r.id;
@@ -1983,6 +1987,7 @@
         html += '<button class="btn btn-ghost" data-act="open-scaler" data-mode="containers" data-id="prep:' + esc(r.id) + '">Scale</button>';
         html += '<button class="btn btn-ghost" data-act="edit-recipe" data-id="' + r.id + '">Edit</button></div></div>';
       });
+      html += "</div>";
     }
     return html;
   }

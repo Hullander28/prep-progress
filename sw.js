@@ -1,5 +1,5 @@
 /* Prep & Progress service worker — cache-first app shell for offline use. */
-const VERSION = "pp-v12-2026-12-07-scaler";
+const VERSION = "pp-v13-2026-12-07-fold";
 const ASSETS = [
   "./",
   "./index.html",

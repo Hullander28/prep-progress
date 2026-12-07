@@ -2,7 +2,7 @@
 
 An offline, phone-friendly web app (installable PWA) for meal-prep macros, a dated food journal, weight tracking, and small weekly goals.
 
-Works well on a Samsung Galaxy phone in Chrome or Samsung Internet. There is no backend — everything stays on the device (localStorage).
+Works well on a Samsung Galaxy phone in Chrome or Samsung Internet, including folding phones. Cover screens stay a single column. The inner screen (about 600px wide and up) puts Today next to meal ideas, the journal next to its calendar, and recipe cards in two columns. A log or recipe sheet sits beside the list. If the browser reports a hinge (`viewport-segment-*`), that gap is left clear. Folding only changes the layout, so what you typed stays put. There is no backend — everything stays on the device (localStorage).
 
 ## Open it on your phone
 

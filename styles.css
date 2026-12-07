@@ -399,9 +399,9 @@ img { max-width: 100%; }
 }
 .steps-dot span.on { width: 28px; background: var(--accent); }
 
-/* Shell */
+/* Shell. --shell is the centered column; wide fold screens raise it. */
 .shell {
-  max-width: 480px;
+  max-width: var(--shell, 480px);
   margin: 0 auto;
   min-height: 100dvh;
   padding: calc(10px + var(--safe-t)) 16px calc(var(--tabbar-h) + var(--safe-b) + 88px);
@@ -699,7 +699,7 @@ input:focus, select:focus, textarea:focus {
   border-top: 1px solid var(--line);
   padding: 6px 6px calc(6px + var(--safe-b));
   display: flex;
-  max-width: 480px;
+  max-width: var(--shell, 480px);
   margin: 0 auto;
   justify-content: space-around;
   transform: translateY(var(--kb, 0px));
@@ -729,7 +729,7 @@ html.kb-open .fab {
 
 .fab {
   position: fixed;
-  right: max(18px, calc(50% - 240px + 18px));
+  right: max(18px, calc(50vw - var(--shell, 480px) / 2 + 18px));
   bottom: calc(var(--tabbar-h) + var(--safe-b) + 12px);
   z-index: 35;
   width: 58px;
@@ -1381,6 +1381,213 @@ article.card + article.card, .card + article.card, article.card + .card { margin
   line-height: 1;
 }
 .stepper strong { font-size: 1.05rem; letter-spacing: -0.02em; }
+
+/* Folding phones.
+   Cover screens stay one column. Inner screens (about 600px and up) use two columns.
+   A real hinge uses Viewport Segments so the gap is not covered. Resize is CSS-only,
+   so folding does not rebuild the page or drop what you typed. */
+:root { --shell: 480px; }
+.fold-layout { display: flex; flex-direction: column; }
+.fold-meals { display: contents; }
+.fold-meals > .rings-card { order: 1; margin-top: 0; }
+.fold-side { order: 2; }
+.fold-side > .card { margin-top: 14px; }
+.fold-meals > .card:not(.rings-card) { order: 3; margin-top: 14px; }
+.journal-fold { display: block; }
+.journal-fold .fold-main { display: block; margin-top: 14px; }
+.journal-fold .fold-main > .btn { margin-bottom: 14px; }
+
+@media (max-width: 360px) {
+  .shell { padding-left: 12px; padding-right: 12px; }
+  .topbar { gap: 6px; }
+  .topbar h1 { font-size: 1.28rem; }
+  .topbar .icon-btn { width: 40px; height: 40px; border-radius: 12px; }
+  .topbar .icon-btn.sm { width: 32px; height: 32px; }
+  .topbar .icon-btn svg { width: 18px; height: 18px; }
+  .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  .rings { grid-template-columns: 1fr; justify-items: center; }
+  .ring-wrap svg { width: 128px; height: 128px; }
+  .macro-col { width: 100%; }
+  .btn-row { flex-wrap: wrap; }
+  .btn-row .btn { flex: 1 1 calc(50% - 8px); min-width: 0; }
+  .tabbar button { font-size: 0.6rem; padding-left: 1px; padding-right: 1px; }
+  .tabbar button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+@media (max-width: 320px) {
+  .topbar [data-act="goto-awards"] { display: none; }
+}
+@media (max-width: 360px) and (max-height: 520px) {
+  .ring-wrap svg { width: 104px; height: 104px; }
+  .macro-col { gap: 6px; }
+  .date-nav { gap: 2px; }
+  .entry .kcal { font-size: 0.92rem; }
+}
+
+@media (min-width: 600px) {
+  :root { --shell: 960px; }
+  .shell[data-tab="profile"],
+  .shell[data-tab="plan"],
+  .shell[data-tab="weight"],
+  .shell[data-tab="awards"] { max-width: 680px; }
+
+  .shell[data-tab="today"] .fold-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(280px, 0.85fr);
+    gap: 16px;
+    align-items: start;
+  }
+  .shell[data-tab="today"] .fold-meals { display: block; grid-column: 1; }
+  .shell[data-tab="today"] .fold-side {
+    order: 0;
+    grid-column: 2;
+    grid-row: 1;
+    margin-top: 0;
+    position: sticky;
+    top: calc(8px + var(--safe-t));
+  }
+  .shell[data-tab="today"] .fold-side > .card { margin-top: 0; }
+  .shell[data-tab="today"] .fold-meals > .card:not(.rings-card) { margin-top: 14px; }
+
+  .shell[data-tab="journal"] .journal-fold {
+    display: grid;
+    grid-template-columns: minmax(260px, 0.9fr) minmax(0, 1.1fr);
+    gap: 16px;
+    align-items: start;
+  }
+  .journal-fold .fold-main { margin-top: 0; }
+  .journal-fold .cal-card { margin-top: 0; }
+
+  .prep-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    align-items: start;
+  }
+  .prep-grid > .card { margin-top: 0; }
+
+  .shell[data-tab="suggest"],
+  .shell[data-tab="surprise"],
+  .shell[data-tab="scaler"],
+  .shell[data-tab="favorites"] {
+    display: grid;
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+    column-gap: 16px;
+    align-items: start;
+  }
+  .shell[data-tab="suggest"] > .topbar,
+  .shell[data-tab="surprise"] > .topbar,
+  .shell[data-tab="scaler"] > .topbar,
+  .shell[data-tab="favorites"] > .topbar,
+  .shell[data-tab="scaler"] > .segmented { grid-column: 1 / -1; }
+  .shell[data-tab="suggest"] > .card:first-of-type { grid-column: 1; grid-row: 2; }
+  .shell[data-tab="suggest"] > article,
+  .shell[data-tab="suggest"] > .card:not(:first-of-type),
+  .shell[data-tab="suggest"] > p,
+  .shell[data-tab="suggest"] > button { grid-column: 2; }
+  .shell[data-tab="surprise"] > .card:first-of-type { grid-column: 1; grid-row: 2; }
+  .shell[data-tab="surprise"] > article,
+  .shell[data-tab="surprise"] > button,
+  .shell[data-tab="surprise"] > p,
+  .shell[data-tab="surprise"] > .note { grid-column: 2; }
+  .shell[data-tab="favorites"] > .card:nth-of-type(3) { grid-column: 1 / -1; }
+
+  .backdrop { background: rgba(20, 14, 12, 0.28); }
+  .sheet {
+    top: 0;
+    bottom: 0;
+    left: auto;
+    right: 0;
+    width: min(420px, 44vw);
+    max-height: none;
+    height: 100dvh;
+    margin: 0;
+    border-radius: 22px 0 0 22px;
+    animation: none;
+  }
+  #app:has(.sheet) .shell {
+    max-width: none;
+    width: auto;
+    margin-left: 0;
+    margin-right: min(420px, 44vw);
+  }
+  #app:has(.sheet) .tabbar {
+    left: 0;
+    right: min(420px, 44vw);
+    max-width: none;
+    margin: 0;
+  }
+  #app:has(.sheet) .fab { right: calc(min(420px, 44vw) + 18px); }
+}
+
+/* Book posture: two side-by-side segments with a hinge between them. */
+@media (horizontal-viewport-segments: 2) {
+  .shell {
+    max-width: none;
+    width: auto;
+    margin-left: env(viewport-segment-left 0 0, 0px);
+    margin-right: calc(100vw - env(viewport-segment-right 1 0, 100vw));
+  }
+  .shell[data-tab="today"] .fold-layout,
+  .shell[data-tab="journal"] .journal-fold,
+  .prep-grid,
+  .shell[data-tab="suggest"],
+  .shell[data-tab="surprise"],
+  .shell[data-tab="scaler"],
+  .shell[data-tab="favorites"] {
+    grid-template-columns:
+      minmax(0, env(viewport-segment-width 0 0))
+      minmax(0, env(viewport-segment-width 1 0));
+    column-gap: calc(env(viewport-segment-left 1 0) - env(viewport-segment-right 0 0));
+  }
+  .tabbar {
+    left: env(viewport-segment-left 0 0, 0px);
+    width: env(viewport-segment-width 0 0, 100%);
+    right: auto;
+    max-width: none;
+    margin: 0;
+  }
+  .fab {
+    left: calc(env(viewport-segment-right 0 0, 100%) - 76px);
+    right: auto;
+  }
+  #app:has(.sheet) .sheet {
+    top: env(viewport-segment-top 1 0, 0px);
+    left: env(viewport-segment-left 1 0, 50vw);
+    width: env(viewport-segment-width 1 0, 44vw);
+    height: env(viewport-segment-height 1 0, 100dvh);
+    right: auto;
+  }
+  #app:has(.sheet) .shell {
+    width: env(viewport-segment-width 0 0, 56vw);
+    margin-right: 0;
+    margin-left: env(viewport-segment-left 0 0, 0px);
+  }
+  #app:has(.sheet) .tabbar {
+    width: env(viewport-segment-width 0 0, 56vw);
+    right: auto;
+  }
+  #app:has(.sheet) .fab {
+    left: calc(env(viewport-segment-right 0 0, 56vw) - 76px);
+    right: auto;
+  }
+}
+
+/* Tent or laptop posture: hinge runs across the screen. Keep the tab bar below it. */
+@media (vertical-viewport-segments: 2) {
+  .shell {
+    max-height: env(viewport-segment-height 0 0, 70dvh);
+    overflow: auto;
+    padding-bottom: 20px;
+  }
+  .tabbar {
+    top: env(viewport-segment-top 0 1, auto);
+    bottom: auto;
+  }
+  .fab {
+    top: calc(env(viewport-segment-bottom 0 0, 80dvh) - 76px);
+    bottom: auto;
+  }
+}
 .star-btn {
   width: 44px;
   height: 44px;
