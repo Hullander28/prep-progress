@@ -20,7 +20,7 @@ Then open `http://<your-computer-ip>:8080` on the phone (same Wi‑Fi). In Chrom
 
 - **Today** — calorie and macro rings, meals you can log, jump into the journal
 - **Journal** — calendar, a scrollable history with time / meal / food / portion / macros, daily totals vs targets, edit or delete entries, optional notes (hunger, mood, how you felt), re-log an entry or a whole meal, CSV export
-- **Prep** — batch recipes with per-serving macros, then log servings to a day
+- **Prep** — batch recipes with per-serving macros, then log servings to a day. **Containers** splits a batch into equal containers (or a container size) and can save or log one. **Shopping** turns a portion, days, meals, and people into a buy list you can copy
 - **Recent** — the foods you logged most recently show first when you add food (Log a food sheet, the Foods tab, and Favorites). Tap a row to log it again with the same portion (Undo in the toast), tap the pencil to change the portion, the star to keep it, or × to remove it from the list
 - **Favorites** — star a logged food, a recent item, or a meal prep, then log it in one tap from **Favorites & repeats**. That screen also copies yesterday (the whole day or one meal) onto the day you’re viewing, with Undo
 - **Barcode** — from Log a food, scan with the camera, take a photo, or type the number. A match from the built-in list or Open Food Facts opens with per-serving and per-100 g macros and an editable amount. If it isn’t found, enter the label yourself and the barcode is saved for next time
@@ -120,6 +120,7 @@ node tests/test_catalog.js
 node tests/test_recents.js
 node tests/test_suggest.js
 node tests/test_favorites.js
+node tests/test_scaler.js
 python3 tests/test_surprise_ui.py
 python3 tests/test_barcode_scan.py
 python3 tests/run_e2e.py

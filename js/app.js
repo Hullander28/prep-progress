@@ -116,6 +116,21 @@
   let surpriseAiError = "";
   let surpriseAiRequest = 0;
   let favoritesDay = "";
+  let scalerMode = "containers";
+  let scalerPick = "";
+  let scalerSplit = "count";
+  let scalerContainers = 4;
+  let scalerContainerGrams = 400;
+  let scalerBatch = 1;
+  let scalerPortion = "fit";
+  let scalerServings = 1;
+  let scalerPortionGrams = 350;
+  let scalerSize = "regular";
+  let scalerDays = 5;
+  let scalerMeals = 1;
+  let scalerPeople = 1;
+  let scalerSavedId = "";
+  let scalerShareText = "";
 
   function defaultState() {
     return {
@@ -959,6 +974,7 @@
     if (tab === "suggest") return renderSuggest();
     if (tab === "surprise") return renderSurprise();
     if (tab === "favorites") return renderFavorites();
+    if (tab === "scaler") return renderScaler();
     return renderProfile();
   }
 
@@ -991,9 +1007,9 @@
     render();
   }
   function topbar(title, sub, extra) {
-    const back = tab === "profile" || tab === "awards" || tab === "suggest" || tab === "surprise" || tab === "favorites";
+    const back = tab === "profile" || tab === "awards" || tab === "suggest" || tab === "surprise" || tab === "favorites" || tab === "scaler";
     const awardsBtn =
-      tab === "awards" || tab === "profile" || tab === "suggest" || tab === "surprise" || tab === "favorites"
+      tab === "awards" || tab === "profile" || tab === "suggest" || tab === "surprise" || tab === "favorites" || tab === "scaler"
         ? ""
         : '<button class="icon-btn" data-act="goto-awards" aria-label="Awards and streaks">' + ICONS.trophy + "</button>";
     return (
@@ -1935,6 +1951,9 @@
   /* ---------- Prep ---------- */
   function renderPrep() {
     let html = topbar("Meal prep", "Build a batch once, then log servings all week.");
+    html += '<div class="btn-row" style="margin-bottom:14px">';
+    html += '<button type="button" class="btn btn-primary" data-act="open-scaler" data-mode="containers">Containers</button>';
+    html += '<button type="button" class="btn btn-ghost" data-act="open-scaler" data-mode="shop">Shopping</button></div>';
     if (!state.recipes.length) {
       html += '<div class="card"><div class="empty">' + ICONS.prep + "<h3>No preps yet</h3><p>Create a recipe from foods in your database. We’ll do the per-serving math for you.</p></div>";
       html += '<button class="btn btn-primary btn-block" data-act="new-recipe">New recipe</button></div>';
@@ -1961,9 +1980,253 @@
           "</button></div>";
         html += '<div class="meta soft tiny" style="margin:8px 0">' + fmtG(per.protein) + "P · " + fmtG(per.carbs) + "C · " + fmtG(per.fat) + "F per serving</div>";
         html += '<div class="btn-row"><button class="btn btn-primary" data-act="log-recipe" data-id="' + r.id + '">Log servings</button>';
+        html += '<button class="btn btn-ghost" data-act="open-scaler" data-mode="containers" data-id="prep:' + esc(r.id) + '">Scale</button>';
         html += '<button class="btn btn-ghost" data-act="edit-recipe" data-id="' + r.id + '">Edit</button></div></div>';
       });
     }
+    return html;
+  }
+
+  function scalerUnits() {
+    return state.profile && state.profile.units === "metric" ? "metric" : "us";
+  }
+  function scalerCatalog() {
+    const S = window.PPScaler;
+    if (!S) return [];
+    const preps = (state.recipes || []).map((r) => S.fromPrep(r)).filter(Boolean);
+    const ideas = (builtinRecipes || []).map((r) => S.fromBuiltin(r)).filter(Boolean);
+    return preps.concat(ideas);
+  }
+  function currentScalerRecipe() {
+    const all = scalerCatalog();
+    if (!all.length) return null;
+    return all.find((r) => r.id === scalerPick) || all[0];
+  }
+  function scalerFitScale(recipe) {
+    const S = window.PPSuggest;
+    if (!S || !recipe) return 1;
+    const one = {
+      id: recipe.id,
+      name: recipe.name,
+      meals: ["breakfast", "lunch", "dinner", "snack"],
+      ingredients: recipe.ingredients.map((item) => ({
+        name: item.name,
+        amount: item.amount,
+        grams: item.grams * recipe.servingScale,
+        kcal: item.kcal * recipe.servingScale,
+        protein: item.protein * recipe.servingScale,
+        carbs: item.carbs * recipe.servingScale,
+        fat: item.fat * recipe.servingScale,
+      })),
+    };
+    const t = targets();
+    const fitted = S.portionFor(one, {
+      mode: "fit",
+      meal: activeSuggestMeal(),
+      fallbackMeal: activeSuggestMeal(),
+      targets: t ? { calorieTarget: t.calorieTarget, proteinG: t.proteinG, carbsG: t.carbsG, fatG: t.fatG } : {},
+      logged: dayTotals(dayISO),
+    });
+    return fitted && fitted.scale ? fitted.scale : 1;
+  }
+  function scalerStepper(act, field, label, value) {
+    return (
+      '<div class="stepper"><button type="button" data-act="' +
+      act +
+      '" data-field="' +
+      field +
+      '" data-dir="-1" aria-label="Less ' +
+      esc(label) +
+      '">−</button><strong>' +
+      esc(String(value)) +
+      '</strong><button type="button" data-act="' +
+      act +
+      '" data-field="' +
+      field +
+      '" data-dir="1" aria-label="More ' +
+      esc(label) +
+      '">+</button></div>'
+    );
+  }
+  function openScaler(mode, id) {
+    if (tab !== "scaler") lastTab = tab;
+    if (mode === "containers" || mode === "shop") scalerMode = mode;
+    if (id) scalerPick = id;
+    tab = "scaler";
+    dismissSheet();
+    render();
+  }
+  function saveScalerPrep(recipe, result) {
+    const items = result.batchItems.map((item) => ({
+      name: item.name,
+      grams: C.round1(item.grams),
+      kcal: C.round1(item.kcal),
+      protein: C.round1(item.protein),
+      carbs: C.round1(item.carbs),
+      fat: C.round1(item.fat),
+    }));
+    const servings = result.containers;
+    if (recipe.prepId && result.times === 1) {
+      const i = state.recipes.findIndex((r) => r.id === recipe.prepId);
+      if (i >= 0) {
+        state.recipes[i].items = items;
+        state.recipes[i].servings = servings;
+        saveState();
+        scalerSavedId = recipe.prepId;
+        return state.recipes[i];
+      }
+    }
+    const prep = {
+      id: uid("r"),
+      name: recipe.name,
+      servings: servings,
+      items: items,
+      createdOn: C.localISODate(),
+    };
+    state.recipes.push(prep);
+    saveState();
+    scalerSavedId = prep.id;
+    scalerPick = "prep:" + prep.id;
+    return prep;
+  }
+  function logScalerContainer(recipe, result) {
+    const prep = saveScalerPrep(recipe, result);
+    const per = C.recipePerServing(prep.items, prep.servings);
+    const meal = activeSuggestMeal();
+    const entry = {
+      id: uid("e"),
+      kind: "recipe",
+      recipeId: prep.id,
+      name: prep.name,
+      grams: result.containerGrams,
+      portionName: "1 container",
+      servings: 1,
+      kcal: per.kcal,
+      protein: per.protein,
+      carbs: per.carbs,
+      fat: per.fat,
+      time: nowTime(),
+      note: "",
+    };
+    addEntry(dayISO, meal, entry);
+    toast("Logged 1 container of " + prep.name + ".", { day: dayISO, meal: meal, id: entry.id });
+  }
+  function renderScaler() {
+    const S = window.PPScaler;
+    const recipe = currentScalerRecipe();
+    const units = scalerUnits();
+    let html = topbar(scalerMode === "shop" ? "Shopping amounts" : "Containers", "Meal prep scaler");
+    html += '<div class="segmented" style="margin-bottom:14px">';
+    html += '<button type="button" class="' + (scalerMode === "containers" ? "on" : "") + '" data-act="scaler-mode" data-mode="containers">Containers</button>';
+    html += '<button type="button" class="' + (scalerMode === "shop" ? "on" : "") + '" data-act="scaler-mode" data-mode="shop">Shopping</button></div>';
+    if (!S || !recipe) {
+      html += '<div class="card"><p class="soft">Add a meal prep, or wait for the built-in recipes to load.</p>';
+      html += '<button type="button" class="btn btn-primary btn-block" data-act="new-recipe">New recipe</button></div>';
+      return html;
+    }
+    const all = scalerCatalog();
+    html += '<div class="card"><label class="field">Recipe<select id="scaler-recipe">';
+    const preps = all.filter((r) => r.kind === "prep");
+    const ideas = all.filter((r) => r.kind === "builtin");
+    if (preps.length) {
+      html += '<optgroup label="Your preps">';
+      preps.forEach((r) => {
+        html += '<option value="' + esc(r.id) + '"' + (r.id === recipe.id ? " selected" : "") + ">" + esc(r.name) + "</option>";
+      });
+      html += "</optgroup>";
+    }
+    if (ideas.length) {
+      html += '<optgroup label="Built-in recipes">';
+      ideas.forEach((r) => {
+        html += '<option value="' + esc(r.id) + '"' + (r.id === recipe.id ? " selected" : "") + ">" + esc(r.name) + "</option>";
+      });
+      html += "</optgroup>";
+    }
+    html += "</select></label>";
+    html += '<div class="field-label">Cook this many times</div>';
+    html += scalerStepper("scaler-step", "batch", "batches", scalerBatch);
+    html += '<p class="hint">1 keeps the recipe as written. 2 doubles every ingredient before you split or shop.</p></div>';
+
+    if (scalerMode === "containers") {
+      const result = S.splitBatch(recipe, {
+        mode: scalerSplit,
+        containers: scalerContainers,
+        containerGrams: scalerContainerGrams,
+        times: scalerBatch,
+        units: units,
+      });
+      html += '<div class="card"><div class="field-label">Split by</div><div class="segmented">';
+      html += '<button type="button" class="' + (scalerSplit === "count" ? "on" : "") + '" data-act="scaler-split" data-mode="count">How many</button>';
+      html += '<button type="button" class="' + (scalerSplit === "size" ? "on" : "") + '" data-act="scaler-split" data-mode="size">Container size</button></div>';
+      if (scalerSplit === "size") {
+        html += '<label class="field">Grams per container<input id="scaler-cgrams" type="number" inputmode="decimal" min="20" value="' + esc(scalerContainerGrams) + '"></label>';
+      } else {
+        html += '<div class="field-label">Containers</div>' + scalerStepper("scaler-step", "containers", "containers", scalerContainers);
+      }
+      if (result.error) {
+        html += '<p class="note">' + esc(result.error) + "</p></div>";
+        return html;
+      }
+      html += '<p class="remain-line" style="margin-top:12px">' + esc(String(result.containers)) + " containers · " + result.containerGrams + " g each</p>";
+      html += '<div class="macro-pills"><span>' + fmtKcal(result.macros.kcal) + " kcal</span><span>" + fmtG(result.macros.protein) + "g P</span><span>" + fmtG(result.macros.carbs) + "g C</span><span>" + fmtG(result.macros.fat) + "g F</span></div>";
+      html += '<p class="tiny muted">Per container. Batch is ' + result.batchGrams + " g.</p>";
+      html += '<h3 class="tiny muted" style="margin:12px 0 4px">Each container</h3>';
+      result.each.forEach((line) => {
+        html += '<div class="ing"><div class="name">' + esc(line.name) + '</div><div class="amt">' + esc(line.label) + "</div></div>";
+      });
+      html += '<div class="btn-row" style="margin-top:14px">';
+      html += '<button type="button" class="btn btn-ghost" data-act="scaler-save">Save prep</button>';
+      html += '<button type="button" class="btn btn-primary" data-act="scaler-log">Log 1 container</button></div></div>';
+      return html;
+    }
+
+    const plan = S.shopPlan(recipe, {
+      mode: scalerPortion,
+      servings: scalerServings,
+      size: scalerSize,
+      grams: scalerPortionGrams,
+      fitScale: scalerPortion === "fit" ? scalerFitScale(recipe) : 1,
+      days: scalerDays,
+      mealsPerDay: scalerMeals,
+      people: scalerPeople,
+      units: units,
+    });
+    html += '<div class="card"><div class="field-label">Portion</div><div class="chips suggest-chips">';
+    [
+      ["fit", "Fit left"],
+      ["servings", "Servings"],
+      ["grams", "Grams"],
+      ["size", "Size"],
+    ].forEach((opt) => {
+      html += '<button type="button" class="chip' + (scalerPortion === opt[0] ? " on" : "") + '" data-act="scaler-portion" data-mode="' + opt[0] + '">' + opt[1] + "</button>";
+    });
+    html += "</div>";
+    if (scalerPortion === "servings") html += scalerStepper("scaler-step", "servings", "servings", scalerServings);
+    else if (scalerPortion === "grams") html += '<label class="field">Grams of one portion<input id="scaler-pgrams" type="number" inputmode="decimal" min="20" value="' + esc(scalerPortionGrams) + '"></label>';
+    else if (scalerPortion === "size") {
+      html += '<div class="chips suggest-chips">';
+      ["small", "regular", "large"].forEach((id) => {
+        html += '<button type="button" class="chip' + (scalerSize === id ? " on" : "") + '" data-act="scaler-size" data-size="' + id + '">' + id.charAt(0).toUpperCase() + id.slice(1) + "</button>";
+      });
+      html += "</div>";
+    } else html += '<p class="hint">Uses what’s left today for ' + mealLabel(activeSuggestMeal()).toLowerCase() + ".</p>";
+    html += '<div class="field-label">Days</div>' + scalerStepper("scaler-step", "days", "days", scalerDays);
+    html += '<div class="field-label">Meals per day</div>' + scalerStepper("scaler-step", "meals", "meals", scalerMeals);
+    html += '<div class="field-label">People</div>' + scalerStepper("scaler-step", "people", "people", scalerPeople);
+    if (plan.error) {
+      html += '<p class="note">' + esc(plan.error) + "</p></div>";
+      return html;
+    }
+    const p = plan.perPortion;
+    html += '<p class="remain-line" style="margin-top:12px">' + fmtKcal(p.kcal) + " kcal per portion</p>";
+    html += '<div class="macro-pills"><span>' + fmtG(p.protein) + "g P</span><span>" + fmtG(p.carbs) + "g C</span><span>" + fmtG(p.fat) + "g F</span><span>" + p.grams + " g</span></div>";
+    html += '<p class="tiny muted">' + plan.days + " days · " + plan.mealsPerDay + " meal" + (plan.mealsPerDay === 1 ? "" : "s") + " a day · " + plan.people + " " + (plan.people === 1 ? "person" : "people") + " · buy for " + plan.repeats + " portions.</p>";
+    html += '<h3 class="tiny muted" style="margin:12px 0 4px">Buy in total</h3>';
+    plan.items.forEach((line) => {
+      html += '<div class="ing"><div class="name">' + esc(line.name) + '</div><div class="amt">' + esc(line.label) + "</div></div>";
+    });
+    scalerShareText = S.shopText(recipe, plan);
+    html += '<button type="button" class="btn btn-primary btn-block" style="margin-top:14px" data-act="scaler-share">Copy shopping list</button></div>';
     return html;
   }
 
@@ -3716,6 +3979,33 @@
       });
       sync();
     }
+    const scalerRecipe = document.getElementById("scaler-recipe");
+    if (scalerRecipe) {
+      scalerRecipe.addEventListener("change", () => {
+        scalerPick = scalerRecipe.value;
+        const picked = currentScalerRecipe();
+        if (picked && picked.kind === "prep") scalerContainers = Math.max(1, Math.round(picked.servings || scalerContainers));
+        scalerSavedId = "";
+        render();
+      });
+    }
+    const scalerCgrams = document.getElementById("scaler-cgrams");
+    if (scalerCgrams) {
+      scalerCgrams.addEventListener("change", () => {
+        const n = Number(scalerCgrams.value);
+        if (n >= 20) scalerContainerGrams = n;
+        scalerSavedId = "";
+        render();
+      });
+    }
+    const scalerPgrams = document.getElementById("scaler-pgrams");
+    if (scalerPgrams) {
+      scalerPgrams.addEventListener("change", () => {
+        const n = Number(scalerPgrams.value);
+        if (n >= 20) scalerPortionGrams = n;
+        render();
+      });
+    }
     const barcodeInput = document.getElementById("barcode-manual");
     if (barcodeInput) {
       barcodeInput.addEventListener("keydown", (ev) => {
@@ -4013,6 +4303,84 @@
     }
     if (act === "open-favorites") {
       openFavorites();
+      return;
+    }
+    if (act === "open-scaler") {
+      openScaler(el.getAttribute("data-mode"), el.getAttribute("data-id") || "");
+      return;
+    }
+    if (act === "scaler-mode") {
+      scalerMode = el.getAttribute("data-mode") === "shop" ? "shop" : "containers";
+      render();
+      return;
+    }
+    if (act === "scaler-split") {
+      scalerSplit = el.getAttribute("data-mode") === "size" ? "size" : "count";
+      scalerSavedId = "";
+      render();
+      return;
+    }
+    if (act === "scaler-portion") {
+      scalerPortion = el.getAttribute("data-mode") || "fit";
+      render();
+      return;
+    }
+    if (act === "scaler-size") {
+      scalerSize = el.getAttribute("data-size") || "regular";
+      scalerPortion = "size";
+      render();
+      return;
+    }
+    if (act === "scaler-step") {
+      const field = el.getAttribute("data-field");
+      const dir = Number(el.getAttribute("data-dir")) || 0;
+      if (field === "batch") scalerBatch = Math.min(12, Math.max(1, scalerBatch + dir));
+      else if (field === "containers") scalerContainers = Math.min(20, Math.max(1, scalerContainers + dir));
+      else if (field === "days") scalerDays = Math.min(14, Math.max(1, scalerDays + dir));
+      else if (field === "meals") scalerMeals = Math.min(4, Math.max(1, scalerMeals + dir));
+      else if (field === "people") scalerPeople = Math.min(8, Math.max(1, scalerPeople + dir));
+      else if (field === "servings") scalerServings = Math.min(8, Math.max(0.25, Math.round((scalerServings + dir * 0.25) * 4) / 4));
+      scalerSavedId = "";
+      render();
+      return;
+    }
+    if (act === "scaler-save" || act === "scaler-log") {
+      const S = window.PPScaler;
+      const recipe = currentScalerRecipe();
+      if (!S || !recipe) return;
+      const result = S.splitBatch(recipe, {
+        mode: scalerSplit,
+        containers: scalerContainers,
+        containerGrams: scalerContainerGrams,
+        times: scalerBatch,
+        units: scalerUnits(),
+      });
+      if (result.error) return toast(result.error);
+      if (act === "scaler-save") {
+        saveScalerPrep(recipe, result);
+        toast("Saved to meal preps.");
+        return;
+      }
+      logScalerContainer(recipe, result);
+      return;
+    }
+    if (act === "scaler-share") {
+      const text = scalerShareText;
+      if (!text) return toast("Nothing to copy yet.");
+      const done = () => toast("Shopping list copied.");
+      if (navigator.share) {
+        navigator.share({ title: "Shopping amounts", text: text }).then(done).catch((err) => {
+          if (err && err.name === "AbortError") return;
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done).catch(() => toast("Couldn’t share the list."));
+          else toast("Couldn’t share the list.");
+        });
+        return;
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(() => toast("Couldn’t copy the list."));
+        return;
+      }
+      toast("Couldn’t copy the list.");
       return;
     }
     if (act === "copy-day") {

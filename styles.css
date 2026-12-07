@@ -1359,7 +1359,8 @@ label.btn input[type="file"][hidden] { display: none; }
 .btn:disabled { opacity: 0.55; }
 article.card { margin-top: 0; }
 article.card + article.card, .card + article.card, article.card + .card { margin-top: 14px; }
-.shell[data-tab="surprise"] .segmented button { min-height: 44px; }
+.shell[data-tab="surprise"] .segmented button,
+.shell[data-tab="scaler"] .segmented button { min-height: 44px; }
 .card > .chip { margin-top: 10px; min-height: 44px; }
 .chip:disabled { opacity: 0.55; }
 .stepper {
