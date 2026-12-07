@@ -241,10 +241,21 @@
     return isFinite(n) ? n : null;
   }
 
-  function fromOpenFoodFacts(product) {
+  function servingFromProduct(product) {
+    const sq = num(product && product.serving_quantity);
+    const servingLabel = String((product && product.serving_size) || "").trim();
+    if (sq && sq > 0 && sq <= 2000) return { name: servingLabel || "1 serving", grams: Math.round(sq * 10) / 10 };
+    const m = servingLabel.match(/(\d+(?:\.\d+)?)\s*(g|ml)\b/i);
+    if (m) {
+      const g = Number(m[1]);
+      if (g > 0 && g <= 2000) return { name: servingLabel, grams: g };
+    }
+    return null;
+  }
+
+  function partialFromOpenFoodFacts(product) {
     if (!product) return null;
     const name = String(product.product_name || product.generic_name || "").trim();
-    if (!name) return null;
     const n = product.nutriments || {};
     let kcal = num(n["energy-kcal_100g"]);
     if (kcal == null) kcal = num(n["energy-kcal"]);
@@ -254,46 +265,45 @@
     } else if (kcal == null && n.energy_100g != null && String(n.energy_unit || "").toLowerCase() === "kj") {
       kcal = num(n.energy_100g) / 4.184;
     }
-    const protein = num(n.proteins_100g);
-    const carbs = num(n.carbohydrates_100g);
-    const fat = num(n.fat_100g);
+    const brandRaw = Array.isArray(product.brands) ? product.brands[0] : product.brands;
+    const serving = servingFromProduct(product);
+    return {
+      name: name,
+      brand: String(brandRaw || "").split(",")[0].trim(),
+      barcode: String(product.code || "").trim(),
+      servingName: serving ? serving.name : "",
+      servingGrams: serving ? serving.grams : null,
+      kcal: kcal,
+      protein: num(n.proteins_100g),
+      carbs: num(n.carbohydrates_100g),
+      fat: num(n.fat_100g),
+    };
+  }
+
+  function fromOpenFoodFacts(product) {
+    const part = partialFromOpenFoodFacts(product);
+    if (!part || !part.name) return null;
+    const kcal = part.kcal;
+    const protein = part.protein;
+    const carbs = part.carbs;
+    const fat = part.fat;
     if (kcal == null || protein == null || carbs == null || fat == null) return null;
     if (kcal < 0 || kcal > 900 || protein < 0 || carbs < 0 || fat < 0) return null;
     if (protein > 100 || carbs > 100 || fat > 100) return null;
-    const brandRaw = Array.isArray(product.brands) ? product.brands[0] : product.brands;
-    const brand = String(brandRaw || "").split(",")[0].trim();
-    const code = String(product.code || "").trim();
-    const portions = [];
-    const sq = num(product.serving_quantity);
-    const servingLabel = String(product.serving_size || "").trim();
-    if (sq && sq > 0 && sq <= 2000) {
-      portions.push({ name: servingLabel || "1 serving", grams: Math.round(sq * 10) / 10 });
-    } else if (servingLabel) {
-      const m = servingLabel.match(/(\d+(?:\.\d+)?)\s*g\b/i);
-      if (m) {
-        const g = Number(m[1]);
-        if (g > 0 && g <= 2000) portions.push({ name: servingLabel, grams: g });
-      } else {
-        const ml = servingLabel.match(/(\d+(?:\.\d+)?)\s*ml\b/i);
-        if (ml) {
-          const g = Number(ml[1]);
-          if (g > 0 && g <= 2000) portions.push({ name: servingLabel, grams: g });
-        }
-      }
-    }
     const r1 = (v) => Math.round(v * 10) / 10;
+    const portions = part.servingGrams ? [{ name: part.servingName || "1 serving", grams: part.servingGrams }] : [];
     return {
-      id: "o" + (code || name.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 24)),
-      name: name,
+      id: "o" + (part.barcode || part.name.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 24)),
+      name: part.name,
       kcal: Math.round(kcal * 10) / 10,
       protein: r1(protein),
       carbs: r1(carbs),
       fat: r1(fat),
       portions: portions,
-      brand: brand,
+      brand: part.brand,
       kind: offKind(product),
       source: "openfoodfacts",
-      barcode: code,
+      barcode: part.barcode,
     };
   }
 
@@ -361,14 +371,15 @@
     const path = "/api/v2/product/" + encodeURIComponent(c) + ".json?fields=" + encodeURIComponent(OFF_FIELDS);
     return withOffHost(path).then((data) => {
       if (!data || (data.status !== 1 && data.status !== "1" && !data.product)) {
-        const err = new Error("No product found for that barcode.");
+        const err = new Error("No product found for that barcode in Open Food Facts.");
         err.code = "not_found";
         throw err;
       }
       const f = fromOpenFoodFacts(data.product);
       if (!f) {
-        const err = new Error("That product is missing calories or macros, so it wasn’t added.");
+        const err = new Error("Open Food Facts has this barcode, but the label is missing calories or macros.");
         err.code = "incomplete";
+        err.partial = partialFromOpenFoodFacts(data.product);
         throw err;
       }
       return f;
@@ -402,6 +413,7 @@
     lookupBarcodeLocal: lookupBarcodeLocal,
     uniqueCodes: uniqueCodes,
     fromOpenFoodFacts: fromOpenFoodFacts,
+    partialFromOpenFoodFacts: partialFromOpenFoodFacts,
     searchOpenFoodFacts: searchOpenFoodFacts,
     lookupBarcode: lookupBarcode,
     hasBarcodeDetector: hasBarcodeDetector,

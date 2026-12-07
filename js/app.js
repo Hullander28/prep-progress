@@ -33,6 +33,8 @@
     edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>',
     relog: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 14-4.5"/><path d="M18 4v4h-4"/><path d="M20 12a8 8 0 0 1-14 4.5"/><path d="M6 20v-4h4"/></svg>',
     barcode: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6v12M7 6v12M9 6v12M13 6v12M15 6v12M19 6v12M3 4h2M19 4h2M3 20h2M19 20h2"/></svg>',
+    star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round"><path d="M12 3.6l2.5 5.2 5.7.8-4.1 4 1 5.7L12 16.6 6.9 19.3l1-5.7-4.1-4 5.7-.8L12 3.6z"/></svg>',
+    starOn: '<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"><path d="M12 3.6l2.5 5.2 5.7.8-4.1 4 1 5.7L12 16.6 6.9 19.3l1-5.7-4.1-4 5.7-.8L12 3.6z"/></svg>',
   };
 
   const TABS = [
@@ -113,6 +115,7 @@
   let surpriseAiBusy = false;
   let surpriseAiError = "";
   let surpriseAiRequest = 0;
+  let favoritesDay = "";
 
   function defaultState() {
     return {
@@ -125,6 +128,7 @@
       settings: { theme: "dark", palette: "midnight" },
       achievements: { unlocked: {}, seen: {} },
       recentsHidden: {},
+      favorites: [],
       // Day journal notes live on each logs[date] record (note, hunger, mood, felt).
     };
   }
@@ -161,6 +165,7 @@
         recipes: parsed.recipes || [],
         customFoods: parsed.customFoods || [],
         recentsHidden: parsed.recentsHidden || {},
+        favorites: parsed.favorites || [],
         settings: Object.assign({ theme: "dark", palette: "midnight" }, parsed.settings || {}),
         achievements: Object.assign({ unlocked: {}, seen: {} }, parsed.achievements || {}),
       });
@@ -953,6 +958,7 @@
     if (tab === "awards") return renderAwards();
     if (tab === "suggest") return renderSuggest();
     if (tab === "surprise") return renderSurprise();
+    if (tab === "favorites") return renderFavorites();
     return renderProfile();
   }
 
@@ -985,9 +991,9 @@
     render();
   }
   function topbar(title, sub, extra) {
-    const back = tab === "profile" || tab === "awards" || tab === "suggest" || tab === "surprise";
+    const back = tab === "profile" || tab === "awards" || tab === "suggest" || tab === "surprise" || tab === "favorites";
     const awardsBtn =
-      tab === "awards" || tab === "profile" || tab === "suggest" || tab === "surprise"
+      tab === "awards" || tab === "profile" || tab === "suggest" || tab === "surprise" || tab === "favorites"
         ? ""
         : '<button class="icon-btn" data-act="goto-awards" aria-label="Awards and streaks">' + ICONS.trophy + "</button>";
     return (
@@ -1184,6 +1190,7 @@
       html += '<button type="button" class="btn btn-primary btn-block" data-act="open-suggest">' + label + "</button>";
     }
     html += '<button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" data-act="open-surprise">Surprise me</button>';
+    html += '<button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" data-act="open-favorites">Favorites &amp; repeats</button>';
     html += "</div>";
     return html;
   }
@@ -1740,6 +1747,28 @@
     const time = e.time ? '<span class="time">' + esc(prettyTime(e.time)) + "</span>" : "";
     const portion = e.portionName ? esc(e.portionName) : e.grams ? fmtG(e.grams) + " g" : "";
     const note = e.note ? '<div class="meta">“' + esc(e.note) + "”</div>" : "";
+    const fav = window.PPFavorites;
+    const favKey = fav ? fav.keyFor(e) : "";
+    const starred = favKey && fav.has(state.favorites, favKey);
+    const star =
+      favKey
+        ? '<button type="button" class="star-btn' +
+          (starred ? " on" : "") +
+          '" data-act="toggle-fav" data-id="' +
+          esc(e.id) +
+          '" data-meal="' +
+          esc(mealId) +
+          '" data-day="' +
+          esc(iso) +
+          '" aria-label="' +
+          (starred ? "Remove " : "Favorite ") +
+          esc(displayName(e.name)) +
+          '" aria-pressed="' +
+          starred +
+          '">' +
+          (starred ? ICONS.starOn : ICONS.star) +
+          "</button>"
+        : "";
     return (
       '<div class="entry" data-act="edit-entry" data-id="' +
       esc(e.id) +
@@ -1759,7 +1788,9 @@
       '</div><div class="kcal">' +
       fmtKcal(e.kcal) +
       (compact ? "" : '<div class="meta">' + fmtG(e.protein) + "P · " + fmtG(e.carbs) + "C · " + fmtG(e.fat) + "F</div>") +
-      "</div></div>"
+      "</div>" +
+      star +
+      "</div>"
     );
   }
   function dayFeelSummary(d) {
@@ -1783,6 +1814,7 @@
     const title = iso === today ? "Journal" : prettyDate(iso);
     let html = topbar(title, "Your food story, day by day", dateNavBtns().replace(/day-prev/g, "j-prev").replace(/day-next/g, "j-next").replace(/day-today/g, "j-today"));
     html += renderCalendar(iso);
+    html += '<button type="button" class="btn btn-ghost btn-block" style="margin-bottom:14px" data-act="open-favorites">Favorites, recents, copy yesterday</button>';
     html += '<div class="card rings-card"><div class="row" style="margin-bottom:8px"><h2 style="margin:0">Daily totals</h2>';
     html += '<span class="muted tiny">' + (t ? "vs your targets" : "log a profile to see targets") + "</span></div>";
     html += '<div class="stat-grid" style="margin-bottom:8px">';
@@ -1910,8 +1942,23 @@
       html += '<button class="btn btn-primary btn-block" data-act="new-recipe" style="margin-bottom:14px">New recipe</button>';
       state.recipes.forEach((r) => {
         const per = C.recipePerServing(r.items || [], r.servings || 1);
+        const favKey = "recipe:" + r.id;
+        const starred = window.PPFavorites && window.PPFavorites.has(state.favorites, favKey);
         html += '<div class="card"><div class="row"><div><h2 style="margin:0">' + esc(r.name) + "</h2>";
-        html += '<div class="muted tiny">' + (r.servings || 1) + " servings · " + fmtKcal(per.kcal) + " kcal each</div></div></div>";
+        html += '<div class="muted tiny">' + (r.servings || 1) + " servings · " + fmtKcal(per.kcal) + " kcal each</div></div>";
+        html +=
+          '<button type="button" class="star-btn' +
+          (starred ? " on" : "") +
+          '" data-act="toggle-fav-recipe" data-id="' +
+          esc(r.id) +
+          '" aria-label="' +
+          (starred ? "Remove " : "Favorite ") +
+          esc(r.name) +
+          '" aria-pressed="' +
+          starred +
+          '">' +
+          (starred ? ICONS.starOn : ICONS.star) +
+          "</button></div>";
         html += '<div class="meta soft tiny" style="margin:8px 0">' + fmtG(per.protein) + "P · " + fmtG(per.carbs) + "C · " + fmtG(per.fat) + "F per serving</div>";
         html += '<div class="btn-row"><button class="btn btn-primary" data-act="log-recipe" data-id="' + r.id + '">Log servings</button>';
         html += '<button class="btn btn-ghost" data-act="edit-recipe" data-id="' + r.id + '">Edit</button></div></div>';
@@ -1946,6 +1993,7 @@
       '<span class="recent-plus" aria-hidden="true">' + ICONS.plus + "</span>" +
       '<span class="recent-text"><span class="name">' + esc(name) + " " + recentBadgeHtml(r) + '</span><span class="meta">' + meta + "</span></span></button>" +
       (canEdit ? '<button type="button" class="recent-btn" data-act="recent-edit" data-key="' + esc(r.key) + '" aria-label="Change portion for ' + esc(name) + '">' + ICONS.edit + "</button>" : "") +
+      '<button type="button" class="recent-btn star-btn' + ((window.PPFavorites && window.PPFavorites.has(state.favorites, r.key)) ? " on" : "") + '" data-act="toggle-fav-recent" data-key="' + esc(r.key) + '" aria-label="Favorite ' + esc(name) + '">' + ((window.PPFavorites && window.PPFavorites.has(state.favorites, r.key)) ? ICONS.starOn : ICONS.star) + "</button>" +
       '<button type="button" class="recent-btn" data-act="recent-hide" data-key="' + esc(r.key) + '" aria-label="Remove ' + esc(name) + ' from recents">' + ICONS.x + "</button>" +
       "</div>"
     );
@@ -2007,15 +2055,112 @@
   function undoToastEntry() {
     const u = toastUndo;
     if (!u) return;
-    const d = state.logs[u.day];
-    if (d && Array.isArray(d[u.meal])) {
-      d[u.meal] = d[u.meal].filter((e) => e.id !== u.id);
-      saveState();
-    }
+    const list = u.entries || [{ day: u.day, meal: u.meal, id: u.id }];
+    list.forEach((item) => {
+      const d = state.logs[item.day];
+      if (d && Array.isArray(d[item.meal])) d[item.meal] = d[item.meal].filter((e) => e.id !== item.id);
+    });
+    saveState();
     clearTimeout(toastTimer);
     toastUndo = null;
     toastMsg = "";
-    toast("Removed.");
+    toast(list.length > 1 ? "Removed " + list.length + " items." : "Removed.");
+  }
+  function favoriteSnapFromEntry(e) {
+    const F = window.PPFavorites;
+    if (!F || !e) return null;
+    return F.snapshot(e);
+  }
+  function setFavorites(next, on) {
+    state.favorites = next;
+    saveState();
+    toast(on ? "Saved to favorites." : "Removed from favorites.");
+  }
+  function openFavorites() {
+    if (tab !== "favorites") lastTab = tab;
+    favoritesDay = tab === "journal" ? journalCursor : dayISO;
+    tab = "favorites";
+    dismissSheet();
+    render();
+  }
+  function copyFromDay(fromISO, toISO, mealId) {
+    const meals = mealId ? [mealId] : MEALS.map((m) => m.id);
+    const created = [];
+    meals.forEach((meal) => {
+      (getDay(fromISO)[meal] || []).forEach((e) => {
+        const copy = cloneEntry(e);
+        const d = dayLog(toISO);
+        copy.meal = meal;
+        if (!copy.time) copy.time = nowTime();
+        if (!copy.loggedAt) copy.loggedAt = new Date().toISOString();
+        d[meal].push(copy);
+        created.push({ day: toISO, meal: meal, id: copy.id });
+      });
+    });
+    if (!created.length) return toast("Nothing logged on " + prettyDate(fromISO) + (mealId ? " for " + mealLabel(mealId).toLowerCase() : "") + ".");
+    saveState();
+    toast("Copied " + created.length + (created.length === 1 ? " item" : " items") + " to " + (toISO === C.localISODate() ? "today" : prettyDate(toISO)) + ".", { entries: created });
+  }
+  function logFavorite(fav, meal) {
+    if (!fav) return;
+    const entry = {
+      id: uid("e"),
+      kind: fav.kind === "recipe" ? "recipe" : "food",
+      foodId: fav.foodId || null,
+      recipeId: fav.recipeId || null,
+      name: fav.name,
+      grams: fav.grams,
+      portionName: fav.portionName || "",
+      servings: fav.servings,
+      kcal: fav.kcal,
+      protein: fav.protein,
+      carbs: fav.carbs,
+      fat: fav.fat,
+      time: nowTime(),
+      note: "",
+    };
+    const day = favoritesDay || currentLogDay();
+    const slot = meal || fav.meal || activeSuggestMeal();
+    addEntry(day, slot, entry);
+    toast("Logged " + displayName(fav.name) + ".", { day: day, meal: slot, id: entry.id });
+  }
+  function renderFavorites() {
+    const day = favoritesDay || dayISO;
+    const from = C.addDaysISO(day, -1);
+    const favs = state.favorites || [];
+    let html = topbar("Favorites", "One tap to log again");
+    html += '<div class="card"><h2>Copy ' + esc(prettyDate(from)) + "</h2>";
+    html += '<p class="hint" style="margin-top:0">Onto ' + esc(day === C.localISODate() ? "today" : prettyDate(day)) + ". You can undo from the toast.</p>";
+    html += '<button type="button" class="btn btn-primary btn-block" data-act="copy-day" data-from="' + from + '" data-to="' + day + '">Copy the whole day</button>';
+    html += '<div class="btn-row" style="margin-top:8px">';
+    MEALS.slice(0, 2).forEach((m) => {
+      html += '<button type="button" class="btn btn-ghost" data-act="copy-day" data-meal="' + m.id + '" data-from="' + from + '" data-to="' + day + '">' + esc(m.label) + "</button>";
+    });
+    html += '</div><div class="btn-row" style="margin-top:8px">';
+    MEALS.slice(2).forEach((m) => {
+      html += '<button type="button" class="btn btn-ghost" data-act="copy-day" data-meal="' + m.id + '" data-from="' + from + '" data-to="' + day + '">' + esc(m.label) + "</button>";
+    });
+    html += "</div></div>";
+    html += '<div class="card"><h2>Favorites</h2>';
+    if (!favs.length) {
+      html += '<p class="soft" style="margin-top:0">Star a logged food, a recent item, or a meal prep. It stays here for one-tap logging.</p>';
+    } else {
+      favs.forEach((fav) => {
+        const portion = fav.portionName || (fav.grams ? fmtG(fav.grams) + " g" : fav.kind === "recipe" ? "1 serving" : "");
+        html += '<div class="recent-row">';
+        html += '<button type="button" class="recent-main" data-act="fav-log" data-key="' + esc(fav.key) + '" aria-label="Log ' + esc(displayName(fav.name)) + '">';
+        html += '<span class="recent-plus" aria-hidden="true">' + ICONS.plus + "</span>";
+        html += '<span class="recent-text"><span class="name">' + esc(displayName(fav.name)) + '</span><span class="meta">' + esc(portion) + (portion ? " · " : "") + fmtKcal(fav.kcal) + " kcal</span></span></button>";
+        html += '<button type="button" class="recent-btn star-btn on" data-act="fav-remove" data-key="' + esc(fav.key) + '" aria-label="Remove ' + esc(displayName(fav.name)) + ' from favorites">' + ICONS.starOn + "</button>";
+        html += "</div>";
+      });
+    }
+    html += "</div>";
+    html += '<div class="card"><h2>Recent</h2>';
+    html += '<p class="hint" style="margin-top:0">Foods you logged lately. Tap to log the same portion, or star one to keep it.</p>';
+    html += recentSectionHtml("", { showEmpty: true, limit: 12 });
+    html += "</div>";
+    return html;
   }
   function sheetFoodResultsHtml(q) {
     let html = "";
@@ -2894,7 +3039,13 @@
     html += '<label class="btn btn-ghost btn-block">Choose a photo<input type="file" id="barcode-photo-pick" accept="image/*" hidden></label>';
     html += '<label class="field">Barcode number<input id="barcode-manual" inputmode="numeric" pattern="[0-9]*" placeholder="e.g. 012000161519" value="' + esc((sheet && sheet.code) || "") + '"></label>';
     html += '<button class="btn btn-primary btn-block" data-act="lookup-barcode">Look up barcode</button>';
-    if (sheet && sheet.barcodeError) html += '<p class="note" style="margin-top:10px">' + esc(sheet.barcodeError) + "</p>";
+    if (sheet && sheet.barcodeError) {
+      html += '<p class="note" style="margin-top:10px">' + esc(sheet.barcodeError) + "</p>";
+      if (sheet.code) {
+        html += '<button type="button" class="btn btn-primary btn-block" data-act="barcode-manual-food">Enter this food yourself</button>';
+        html += '<p class="hint">We’ll save barcode ' + esc(sheet.code) + " with it, so the next scan finds your entry.</p>";
+      }
+    }
     return html;
   }
   function sheetLogAmount() {
@@ -2904,7 +3055,12 @@
     let html = "<h2>" + esc(displayName(f.name)) + "</h2>";
     if (f.brand) html += '<p class="soft" style="margin:0 0 6px">' + esc(f.brand) + " " + kindBadgeHtml(f) + "</p>";
     else html += '<p class="soft" style="margin:0 0 6px">' + kindBadgeHtml(f) + "</p>";
-    html += '<p class="hint" style="margin-top:0">' + fmtKcal(f.kcal) + " kcal · " + fmtG(f.protein) + "P · " + fmtG(f.carbs) + "C · " + fmtG(f.fat) + "F per 100 g</p>";
+    html += '<p class="hint" style="margin-top:0">Per 100 g: ' + fmtKcal(f.kcal) + " kcal · " + fmtG(f.protein) + "P · " + fmtG(f.carbs) + "C · " + fmtG(f.fat) + "F</p>";
+    const serveLine = window.PPCatalog && window.PPCatalog.servingMacros ? window.PPCatalog.servingMacros(f) : null;
+    if (serveLine && serveLine.grams && Math.abs(serveLine.grams - 100) > 0.5) {
+      html += '<p class="hint" style="margin-top:4px">Per serving (' + esc(serveLine.label) + ", " + fmtG(serveLine.grams) + " g): " + fmtKcal(serveLine.kcal) + " kcal · " + fmtG(serveLine.protein) + "P · " + fmtG(serveLine.carbs) + "C · " + fmtG(serveLine.fat) + "F</p>";
+    }
+    html += '<p class="tiny muted">Change the serving below before you log. Macros follow the grams.</p>';
     const srcAmt = foodSourceLabel(f);
     if (srcAmt) html += '<p class="tiny muted">' + srcAmt + "</p>";
     html += mealSelect(sheet.meal || "breakfast");
@@ -3000,15 +3156,23 @@
   }
   function sheetAddCustom() {
     const existing = sheet.foodId ? (state.customFoods || []).find((f) => f.id === sheet.foodId) : null;
-    const serving = existing && existing.portions && existing.portions[0] ? existing.portions[0] : { name: "1 serving", grams: 100 };
-    const per = existing ? Number(serving.grams) / 100 : 1;
-    const kcal = existing ? C.round0(existing.kcal * per) : "";
-    const pro = existing ? C.round1(existing.protein * per) : "";
-    const carb = existing ? C.round1(existing.carbs * per) : "";
-    const fat = existing ? C.round1(existing.fat * per) : "";
+    const partial = (!existing && sheet.partial) || {};
+    const serving = existing && existing.portions && existing.portions[0]
+      ? existing.portions[0]
+      : { name: partial.servingName || "1 serving", grams: partial.servingGrams || 100 };
+    const per = existing ? Number(serving.grams) / 100 : (partial.kcal != null ? Number(serving.grams) / 100 : 1);
+    const fromPart = (n) => (n == null || !isFinite(Number(n)) ? "" : C.round1(Number(n) * per));
+    const kcal = existing ? C.round0(existing.kcal * (Number(serving.grams) / 100)) : fromPart(partial.kcal);
+    const pro = existing ? C.round1(existing.protein * (Number(serving.grams) / 100)) : fromPart(partial.protein);
+    const carb = existing ? C.round1(existing.carbs * (Number(serving.grams) / 100)) : fromPart(partial.carbs);
+    const fat = existing ? C.round1(existing.fat * (Number(serving.grams) / 100)) : fromPart(partial.fat);
+    const barcode = (sheet && sheet.barcode) || (existing && existing.barcode) || (partial.barcode || "");
+    let intro = "Enter values for one serving. We’ll store them per 100 g so portions stay consistent.";
+    if (!existing && barcode) intro = "Barcode " + barcode + " wasn’t ready to log from Open Food Facts. Enter the name and the numbers on the package. We’ll keep the barcode so the next scan finds it.";
     return (
-      "<h2>" + (existing ? "Edit custom food" : "Custom food") + "</h2><p class=\"hint\" style=\"margin-top:0\">Enter values for one serving. We’ll store them per 100 g so portions stay consistent.</p>" +
-      '<label class="field">Name<input id="c-name" placeholder="Sunday chili" value="' + esc(existing ? existing.name : "") + '"></label>' +
+      "<h2>" + (existing ? "Edit custom food" : "Custom food") + "</h2><p class=\"hint\" style=\"margin-top:0\">" + esc(intro) + "</p>" +
+      (barcode ? '<p class="tiny muted">Barcode ' + esc(barcode) + "</p>" : "") +
+      '<label class="field">Name<input id="c-name" placeholder="Sunday chili" value="' + esc(existing ? existing.name : partial.name || "") + '"></label>' +
       '<div class="grid-2"><label class="field">Serving name<input id="c-sname" placeholder="1 bowl" value="' + esc(serving.name || "1 serving") + '"></label>' +
       '<label class="field">Serving grams<input id="c-grams" type="number" inputmode="decimal" value="' + esc(serving.grams || 100) + '"></label></div>' +
       '<div class="grid-2">' +
@@ -3257,6 +3421,7 @@
         weights: state.weights,
         recipes: state.recipes,
         customFoods: state.customFoods,
+        favorites: state.favorites,
         plan: state.plan,
         settings: state.settings,
         achievements: state.achievements,
@@ -3320,6 +3485,8 @@
     next.weights = obj.weights || [];
     next.recipes = obj.recipes || [];
     next.customFoods = obj.customFoods || [];
+    next.favorites = obj.favorites || [];
+    next.recentsHidden = obj.recentsHidden || {};
     next.plan = obj.plan || null;
     next.settings = Object.assign({ theme: "dark", palette: "midnight" }, obj.settings || {});
     next.achievements = Object.assign({ unlocked: {}, seen: {} }, obj.achievements || {});
@@ -3715,7 +3882,21 @@
         showSheet({ type: "log-amount", foodId: food.id, meal: (sheet && sheet.meal) || "breakfast", time: nowTime() });
       })
       .catch((err) => {
-        sheet = Object.assign({}, sheet, { type: "barcode", code: raw, barcodeError: (err && err.message) || "Lookup failed." });
+        const offline = err && /failed|network|fetch|abort/i.test(String(err.message || err));
+        const message = err && err.code === "not_found"
+          ? "No product found for that barcode in Open Food Facts."
+          : err && err.code === "incomplete"
+            ? (err.message || "That product is missing calories or macros.")
+            : offline
+              ? "Couldn’t reach Open Food Facts. You can type the label yourself."
+              : (err && err.message) || "Lookup failed.";
+        sheet = Object.assign({}, sheet, {
+          type: "barcode",
+          code: raw,
+          barcodeError: message,
+          partial: (err && err.partial) || null,
+          barcode: raw,
+        });
         render();
       });
   }
@@ -3828,6 +4009,81 @@
     }
     if (act === "open-surprise") {
       openSurprise();
+      return;
+    }
+    if (act === "open-favorites") {
+      openFavorites();
+      return;
+    }
+    if (act === "copy-day") {
+      copyFromDay(el.getAttribute("data-from"), el.getAttribute("data-to"), el.getAttribute("data-meal") || "");
+      return;
+    }
+    if (act === "toggle-fav") {
+      const found = findEntry(el.getAttribute("data-day"), el.getAttribute("data-meal"), el.getAttribute("data-id"));
+      const F = window.PPFavorites;
+      if (!found || !F) return;
+      const snap = F.snapshot(found.entry);
+      if (!snap) return toast("That item can’t be starred.");
+      const res = F.toggle(state.favorites, snap);
+      setFavorites(res.list, res.on);
+      return;
+    }
+    if (act === "toggle-fav-recipe") {
+      const r = (state.recipes || []).find((x) => x.id === el.getAttribute("data-id"));
+      const F = window.PPFavorites;
+      if (!r || !F) return;
+      const per = C.recipePerServing(r.items || [], r.servings || 1);
+      const snap = F.snapshot({
+        name: r.name,
+        kind: "recipe",
+        recipeId: r.id,
+        grams: null,
+        portionName: "1 serving",
+        servings: 1,
+        kcal: per.kcal,
+        protein: per.protein,
+        carbs: per.carbs,
+        fat: per.fat,
+      });
+      if (!snap) return;
+      const res = F.toggle(state.favorites, snap);
+      setFavorites(res.list, res.on);
+      return;
+    }
+    if (act === "toggle-fav-recent") {
+      const r = findRecent(el.getAttribute("data-key"));
+      const F = window.PPFavorites;
+      if (!r || !F) return;
+      const snap = F.snapshot(Object.assign({}, r.entry, { name: r.name, foodId: r.foodId, recipeId: r.recipeId, kind: r.kind }));
+      if (!snap) return;
+      const res = F.toggle(state.favorites, snap);
+      setFavorites(res.list, res.on);
+      return;
+    }
+    if (act === "fav-log") {
+      const fav = (state.favorites || []).find((f) => f.key === el.getAttribute("data-key"));
+      logFavorite(fav);
+      return;
+    }
+    if (act === "fav-remove") {
+      const F = window.PPFavorites;
+      const key = el.getAttribute("data-key");
+      if (!F) return;
+      const current = (state.favorites || []).find((f) => f.key === key);
+      if (!current) return;
+      const res = F.toggle(state.favorites, current);
+      setFavorites(res.list, res.on);
+      return;
+    }
+    if (act === "barcode-manual-food") {
+      const code = String((sheet && (sheet.barcode || sheet.code)) || "").replace(/\s+/g, "");
+      showSheet({
+        type: "add-custom",
+        barcode: code,
+        partial: (sheet && sheet.partial) || null,
+        meal: (sheet && sheet.meal) || "breakfast",
+      });
       return;
     }
     if (act === "surprise-meal") {
@@ -4189,6 +4445,12 @@
         portions: [{ name: document.getElementById("c-sname").value || "1 serving", grams: C.round1(grams) }],
         custom: true,
       };
+      const barcode = String((sheet && sheet.barcode) || "").replace(/\D/g, "");
+      if (barcode) payload.barcode = barcode;
+      else if (sheet.foodId) {
+        const prev = state.customFoods.find((f) => f.id === sheet.foodId);
+        if (prev && prev.barcode) payload.barcode = prev.barcode;
+      }
       if (sheet.foodId) {
         const i = state.customFoods.findIndex((f) => f.id === sheet.foodId);
         if (i >= 0) state.customFoods[i] = Object.assign({}, state.customFoods[i], payload);
@@ -4200,7 +4462,7 @@
       const food = Object.assign({ id: uid("c") }, payload);
       state.customFoods.push(food);
       saveState();
-      showSheet({ type: "log-amount", foodId: food.id, meal: "breakfast", time: nowTime() });
+      showSheet({ type: "log-amount", foodId: food.id, meal: (sheet && sheet.meal) || "breakfast", time: nowTime() });
       toast("Saved to your foods.");
       return;
     }
@@ -4705,6 +4967,8 @@
             next.weights = data.weights || [];
             next.recipes = data.recipes || [];
             next.customFoods = data.customFoods || [];
+            next.favorites = data.favorites || [];
+            next.recentsHidden = data.recentsHidden || {};
             next.plan = data.plan || null;
             next.settings = Object.assign({ theme: "dark", palette: "midnight" }, data.settings || {});
             next.achievements = Object.assign({ unlocked: {}, seen: {} }, data.achievements || {});

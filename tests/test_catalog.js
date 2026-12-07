@@ -109,6 +109,17 @@ const offMissing = C.fromOpenFoodFacts({
   nutriments: { "energy-kcal_100g": 100 },
 });
 assert.strictEqual(offMissing, null, "incomplete OFF product rejected");
+const partial = C.partialFromOpenFoodFacts({
+  code: "1",
+  product_name: "Incomplete",
+  brands: "Brand",
+  serving_size: "40 g",
+  nutriments: { "energy-kcal_100g": 100 },
+});
+assert.strictEqual(partial.name, "Incomplete");
+assert.strictEqual(partial.barcode, "1");
+assert.strictEqual(partial.servingGrams, 40);
+assert.strictEqual(partial.fat, null);
 
 const offRest = C.fromOpenFoodFacts({
   code: "2",

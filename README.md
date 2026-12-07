@@ -21,7 +21,9 @@ Then open `http://<your-computer-ip>:8080` on the phone (same Wi‑Fi). In Chrom
 - **Today** — calorie and macro rings, meals you can log, jump into the journal
 - **Journal** — calendar, a scrollable history with time / meal / food / portion / macros, daily totals vs targets, edit or delete entries, optional notes (hunger, mood, how you felt), re-log an entry or a whole meal, CSV export
 - **Prep** — batch recipes with per-serving macros, then log servings to a day
-- **Recent** — the foods you logged most recently show first when you add food (Log a food sheet and the Foods tab). Tap a row to log it again with the same portion (Undo in the toast), tap the pencil to change the portion, or × to remove it from the list
+- **Recent** — the foods you logged most recently show first when you add food (Log a food sheet, the Foods tab, and Favorites). Tap a row to log it again with the same portion (Undo in the toast), tap the pencil to change the portion, the star to keep it, or × to remove it from the list
+- **Favorites** — star a logged food, a recent item, or a meal prep, then log it in one tap from **Favorites & repeats**. That screen also copies yesterday (the whole day or one meal) onto the day you’re viewing, with Undo
+- **Barcode** — from Log a food, scan with the camera, take a photo, or type the number. A match from the built-in list or Open Food Facts opens with per-serving and per-100 g macros and an editable amount. If it isn’t found, enter the label yourself and the barcode is saved for next time
 - **Foods** — search USDA basics, fast-food restaurant items, and name-brand grocery products (with brand, serving size, and type badges); filter All / Restaurants / Grocery / Basic; optional online search and barcode lookup; add/import your own
 - **Weight** — weigh-ins, trend chart, 7-day average, progress to goal
 - **Plan** — weekly weight milestones at the pace you pick, habit checkoffs, and awards
@@ -117,6 +119,7 @@ node tests/test_foods.js
 node tests/test_catalog.js
 node tests/test_recents.js
 node tests/test_suggest.js
+node tests/test_favorites.js
 python3 tests/test_surprise_ui.py
 python3 tests/test_barcode_scan.py
 python3 tests/run_e2e.py

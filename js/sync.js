@@ -405,6 +405,7 @@
       recipes: s.recipes || [],
       customFoods: s.customFoods || [],
       recentsHidden: s.recentsHidden || {},
+      favorites: s.favorites || [],
       plan: s.plan || null,
       settings: s.settings || {},
       achievements: s.achievements || { unlocked: {}, seen: {} },
