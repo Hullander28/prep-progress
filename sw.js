@@ -1,5 +1,5 @@
 /* Prep & Progress service worker — cache-first app shell for offline use. */
-const VERSION = "pp-v9-2026-12-06-suggest";
+const VERSION = "pp-v10-2026-12-07-surprise";
 const ASSETS = [
   "./",
   "./index.html",
@@ -11,6 +11,7 @@ const ASSETS = [
   "./js/catalog.js",
   "./js/scan.js",
   "./js/recents.js",
+  "./js/gemini-default.js",
   "./js/suggest.js",
   "./js/app.js",
   "./manifest.webmanifest",

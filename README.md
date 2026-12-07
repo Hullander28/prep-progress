@@ -66,6 +66,8 @@ Open **Today** and use **Fits what’s left**, or **More ideas**. Pick breakfast
 
 The app tracks one person — the profile in **You**. Suggestions use that person’s targets and the selected day’s log.
 
+**Surprise me** (on Today, and on Meal ideas) draws a random built-in recipe or one of your preps when you do not want to choose. Re-roll picks another one right away. Filter by Any, Breakfast, Lunch, Dinner, or Snacks. The portion defaults to what still fits your macros; you can switch to a number of servings (¼ to 4) or Small / Regular / Large. The screen shows the recipe, ingredients, steps, and macros for that portion. **Log it** uses the same undo toast as other meals. **Include AI** is grayed out until a Gemini key is available; then re-roll stays instant and **New AI idea** asks Gemini for one extra recipe to mix in. A key you save in You overrides a default key a deploy may place in `js/gemini-default.js` (that file ships empty — do not commit a real key).
+
 ## Goal time frame
 
 In onboarding or **You**, pick a target date or a chip (8 / 12 / 16 / 24 / 36 / 52 weeks). The app estimates the weekly change and daily calorie adjustment, then labels the plan **Gentle**, **Moderate**, **Aggressive**, or **Too fast**. You can also pick a pace and we’ll suggest a date. If a plan is faster than about 1% of body weight per week (or 0.5% when gaining), or would push calories below a sensible floor (~1500 for men, ~1200 for women), you’ll get a recommended date you can apply in one tap. Faster plans add a couple of extra habits (steps, a bit more protein). These numbers are an estimate, not medical advice.
@@ -115,6 +117,7 @@ node tests/test_foods.js
 node tests/test_catalog.js
 node tests/test_recents.js
 node tests/test_suggest.js
+python3 tests/test_surprise_ui.py
 python3 tests/test_barcode_scan.py
 python3 tests/run_e2e.py
 ```

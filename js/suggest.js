@@ -361,6 +361,108 @@
     } catch (err) {}
   }
 
+  /**
+   * A deploy can set PPGeminiDefault or PPConfig.GEMINI_API_KEY.
+   * The key saved in the browser always wins. Short or empty values are ignored.
+   */
+  function defaultKey(config) {
+    let raw = "";
+    if (config && Object.prototype.hasOwnProperty.call(config, "GEMINI_API_KEY")) raw = config.GEMINI_API_KEY;
+    else raw = root.PPGeminiDefault || ((root.PPConfig && root.PPConfig.GEMINI_API_KEY) || "");
+    const key = normalizeKey(raw);
+    return key.length >= 20 ? key : "";
+  }
+
+  function activeKey(store, config) {
+    const own = loadKey(store);
+    if (own) return { key: own, source: "user" };
+    const fallback = defaultKey(config);
+    if (fallback) return { key: fallback, source: "default" };
+    return { key: "", source: "" };
+  }
+
+  function mealForRecipe(recipe, fallback) {
+    const meals = (recipe && recipe.meals) || [];
+    if (fallback && meals.indexOf(fallback) >= 0) return fallback;
+    if (meals.length) return meals[0];
+    return fallback || "dinner";
+  }
+
+  function filterByMeal(recipes, meal) {
+    return (recipes || []).filter((recipe) => {
+      if (!recipe || !recipe.name) return false;
+      if (!meal || meal === "any") return true;
+      return (recipe.meals || []).indexOf(meal) >= 0;
+    });
+  }
+
+  function pickRandom(recipes, rng, avoidIds) {
+    const list = (recipes || []).filter((recipe) => recipe && (recipe.id || recipe.name));
+    if (!list.length) return null;
+    const avoid = {};
+    (avoidIds || []).forEach((id) => {
+      if (id) avoid[id] = true;
+    });
+    let pool = list.filter((recipe) => !avoid[recipe.id || recipe.name]);
+    if (!pool.length) pool = list;
+    const roll = typeof rng === "function" ? Number(rng()) : Math.random();
+    const safe = isFinite(roll) ? roll : 0;
+    const idx = Math.min(pool.length - 1, Math.max(0, Math.floor(safe * pool.length)));
+    return pool[idx];
+  }
+
+  function describePortion(recipe, scale, fit, meal, over) {
+    const base = baseMacros(recipe);
+    const macros = presentMacros(scaleMacros(base, scale));
+    return {
+      id: recipe.id || recipe.name,
+      recipe: recipe,
+      scale: scale,
+      portion: portionLabel(scale),
+      macros: macros,
+      grams: round0(num(base.grams) * scale),
+      fit: fit,
+      highProtein: isHighProtein(recipe, base),
+      over: !!over,
+      meal: meal,
+    };
+  }
+
+  /**
+   * Portion for one recipe.
+   * mode: "fit" (remaining macros) | "servings" | "size" (small 0.75, regular 1, large 1.5)
+   */
+  function portionFor(recipe, opts) {
+    if (!recipe) return null;
+    const o = opts || {};
+    const mode = o.mode || "fit";
+    const remaining = remainingOf(o.targets || {}, o.logged || {});
+    const meal = o.meal && o.meal !== "any" ? o.meal : mealForRecipe(recipe, o.fallbackMeal || "dinner");
+    if (mode === "servings") {
+      const requested = num(o.servings) > 0 ? num(o.servings) : 1;
+      const scale = clamp(Math.round(requested * 4) / 4, 0.25, 4);
+      const item = describePortion(recipe, scale, portionLabel(scale), meal, false);
+      item.over = item.macros.kcal > remaining.kcal + 12;
+      return item;
+    }
+    if (mode === "size") {
+      const map = { small: 0.75, regular: 1, large: 1.5 };
+      const scale = map[o.size] || 1;
+      const word = o.size === "small" ? "Small" : o.size === "large" ? "Large" : "Regular";
+      const item = describePortion(recipe, scale, word + " · " + portionLabel(scale), meal, false);
+      item.over = item.macros.kcal > remaining.kcal + 12;
+      return item;
+    }
+    const budget = budgetFor(o.targets || {}, remaining, meal);
+    const base = baseMacros(recipe);
+    const scale = chooseScale(recipe, base, remaining, budget, meal);
+    if (!scale) {
+      return describePortion(recipe, 1, "Doesn't fit what's left", meal, true);
+    }
+    const scaled = scaleMacros(base, scale);
+    return describePortion(recipe, scale, fitLabel(scaled, budget, remaining, o.targets || {}, meal), meal, false);
+  }
+
   function endpoint(model) {
     return PROVIDER.endpoint + model + ":generateContent";
   }
@@ -370,9 +472,10 @@
     const rem = c.remaining || {};
     const budget = c.budget || {};
     const meal = c.meal || "dinner";
+    const count = Math.max(1, Math.min(3, round0(c.count || 3)));
     return [
       "You are a practical home cook planning one " + meal + " for one person.",
-      "Create 3 different recipes. Use common groceries. No supplements, no brand names, no alcohol.",
+      "Create " + count + " different " + (count === 1 ? "recipe" : "recipes") + ". Use common groceries. No supplements, no brand names, no alcohol.",
       "Size ONE serving of each recipe close to this meal target, and do not exceed the calories still left today.",
       "Meal target: about " + round0(budget.kcal) + " kcal, " + round0(budget.protein) + " g protein, " + round0(budget.carbs) + " g carbs, " + round0(budget.fat) + " g fat.",
       "Still left today: " + round0(rem.kcal) + " kcal, " + round0(rem.protein) + " g protein, " + round0(rem.carbs) + " g carbs, " + round0(rem.fat) + " g fat.",
@@ -585,6 +688,12 @@
     loadKey,
     saveKey,
     clearKey,
+    defaultKey,
+    activeKey,
+    filterByMeal,
+    pickRandom,
+    mealForRecipe,
+    portionFor,
     buildPrompt,
     requestBody,
     parseModelRecipes,

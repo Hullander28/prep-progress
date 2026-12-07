@@ -247,6 +247,58 @@ assert.strictEqual(S.portionLabel(1), "1 serving");
 assert.strictEqual(S.portionLabel(1.25), "1.25 servings");
 assert.strictEqual(S.portionLabel(0.5), "0.5 servings");
 assert.ok(S.PROVIDER.models.indexOf("gemini-3.5-flash-lite") === 0);
+
+const sample = [
+  { id: "a", name: "Apple plate", meals: ["snack"], ingredients: [{ name: "Apple", grams: 100, kcal: 100, protein: 1, carbs: 20, fat: 0 }] },
+  { id: "b", name: "Chicken plate", meals: ["lunch", "dinner"], ingredients: [{ name: "Chicken", grams: 140, kcal: 200, protein: 40, carbs: 0, fat: 4 }] },
+  { id: "c", name: "Oat plate", meals: ["breakfast"], ingredients: [{ name: "Oats", grams: 80, kcal: 150, protein: 5, carbs: 27, fat: 3 }] },
+];
+assert.strictEqual(S.filterByMeal(sample, "breakfast").length, 1);
+assert.strictEqual(S.filterByMeal(sample, "any").length, 3);
+let n = 0;
+const seq = [0, 0.99];
+const first = S.pickRandom(sample, () => seq[n++], []);
+const second = S.pickRandom(sample, () => seq[n++], [first.id]);
+assert.notStrictEqual(first.id, second.id);
+assert.strictEqual(S.pickRandom(S.filterByMeal(sample, "snack"), () => 0, []).id, "a");
+
+const fit = S.portionFor(sample[1], {
+  mode: "fit",
+  meal: "lunch",
+  targets: { calorieTarget: 2000, proteinG: 150, carbsG: 200, fatG: 60 },
+  logged: { kcal: 0, protein: 0, carbs: 0, fat: 0 },
+});
+assert.ok(fit.macros.kcal <= 2000);
+assert.ok(fit.macros.kcal > 200, "fit scales up " + fit.macros.kcal);
+assert.strictEqual(fit.meal, "lunch");
+assert.strictEqual(fit.over, false);
+
+const two = S.portionFor(sample[1], {
+  mode: "servings",
+  servings: 2,
+  meal: "lunch",
+  targets: { calorieTarget: 2000, proteinG: 150, carbsG: 200, fatG: 60 },
+  logged: { kcal: 1900, protein: 140, carbs: 180, fat: 50 },
+});
+assert.strictEqual(two.scale, 2);
+assert.strictEqual(two.macros.kcal, 400);
+assert.strictEqual(two.over, true);
+
+const large = S.portionFor(sample[0], { mode: "size", size: "large", meal: "snack", targets: { calorieTarget: 2000, proteinG: 150, carbsG: 200, fatG: 60 }, logged: { kcal: 0, protein: 0, carbs: 0, fat: 0 } });
+assert.strictEqual(large.scale, 1.5);
+assert.strictEqual(large.macros.kcal, 150);
+const small = S.portionFor(sample[0], { mode: "size", size: "small", meal: "snack" });
+assert.strictEqual(small.scale, 0.75);
+
+const store2 = memoryStore();
+const fallback = "AIzaSyDefaultKey1234567890";
+assert.strictEqual(S.defaultKey({ GEMINI_API_KEY: "short" }), "");
+assert.strictEqual(S.defaultKey({ GEMINI_API_KEY: fallback }), fallback);
+assert.strictEqual(S.activeKey(store2, { GEMINI_API_KEY: fallback }).source, "default");
+S.saveKey("AIzaSyUserKey1234567890123", store2);
+assert.strictEqual(S.activeKey(store2, { GEMINI_API_KEY: fallback }).source, "user");
+assert.strictEqual(S.activeKey(store2, { GEMINI_API_KEY: fallback }).key, "AIzaSyUserKey1234567890123");
+assert.ok(S.buildPrompt({ meal: "snack", count: 1, remaining: { kcal: 200, protein: 10, carbs: 20, fat: 5 }, budget: { kcal: 180, protein: 10, carbs: 20, fat: 5 } }).indexOf("1 different recipe") >= 0);
 assert.ok(S.endpoint("gemini-3.5-flash-lite").indexOf("generativelanguage.googleapis.com") >= 0);
 assert.ok(S.endpoint("gemini-3.5-flash-lite").indexOf(":generateContent") >= 0);
 

@@ -1359,3 +1359,24 @@ label.btn input[type="file"][hidden] { display: none; }
 .btn:disabled { opacity: 0.55; }
 article.card { margin-top: 0; }
 article.card + article.card, .card + article.card, article.card + .card { margin-top: 14px; }
+.shell[data-tab="surprise"] .segmented button { min-height: 44px; }
+.card > .chip { margin-top: 10px; min-height: 44px; }
+.chip:disabled { opacity: 0.55; }
+.stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+}
+.stepper button {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--card-2);
+  color: var(--ink);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.stepper strong { font-size: 1.05rem; letter-spacing: -0.02em; }

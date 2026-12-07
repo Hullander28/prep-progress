@@ -102,6 +102,17 @@
   let aiModelUsed = "";
   let aiRequest = 0;
   let aiKeyDraft = "";
+  let surpriseMeal = "any";
+  let surpriseMode = "fit";
+  let surpriseServings = 1;
+  let surpriseSize = "regular";
+  let surpriseAi = false;
+  let surpriseId = "";
+  let surpriseRecent = [];
+  let surpriseAiRecipes = [];
+  let surpriseAiBusy = false;
+  let surpriseAiError = "";
+  let surpriseAiRequest = 0;
 
   function defaultState() {
     return {
@@ -941,6 +952,7 @@
     if (tab === "plan") return renderPlan();
     if (tab === "awards") return renderAwards();
     if (tab === "suggest") return renderSuggest();
+    if (tab === "surprise") return renderSurprise();
     return renderProfile();
   }
 
@@ -973,9 +985,9 @@
     render();
   }
   function topbar(title, sub, extra) {
-    const back = tab === "profile" || tab === "awards" || tab === "suggest";
+    const back = tab === "profile" || tab === "awards" || tab === "suggest" || tab === "surprise";
     const awardsBtn =
-      tab === "awards" || tab === "profile" || tab === "suggest"
+      tab === "awards" || tab === "profile" || tab === "suggest" || tab === "surprise"
         ? ""
         : '<button class="icon-btn" data-act="goto-awards" aria-label="Awards and streaks">' + ICONS.trophy + "</button>";
     return (
@@ -1171,6 +1183,7 @@
       const label = ranked && ranked.reason === "at-target" ? "See meal ideas" : "Suggest meals";
       html += '<button type="button" class="btn btn-primary btn-block" data-act="open-suggest">' + label + "</button>";
     }
+    html += '<button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" data-act="open-surprise">Surprise me</button>';
     html += "</div>";
     return html;
   }
@@ -1221,7 +1234,7 @@
   function renderSuggest() {
     const meal = activeSuggestMeal();
     const ranked = currentRank(meal);
-    const hasKey = !!(window.PPSuggest && window.PPSuggest.loadKey());
+    const hasKey = !!geminiAccess().key;
     let html = topbar("Meal ideas", "Portions that fit what is left");
     html += '<div class="card">';
     html += '<div class="row" style="margin-bottom:8px"><strong>' + esc(datedTitle()) + "</strong>" + dateNavBtns() + "</div>";
@@ -1274,6 +1287,7 @@
     if (!hasKey) {
       html += '<p class="hint">AI ideas need a Google AI Studio key saved in You. Built-in recipes work offline.</p>';
     }
+    html += '<button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" data-act="open-surprise">Surprise me</button>';
     html += "</div>";
     if (suggestSource === "ai") {
       html += renderAiPanel(hasKey, meal, ranked);
@@ -1357,6 +1371,7 @@
   function aiSettingsCard() {
     const S = window.PPSuggest;
     const saved = S && S.loadKey();
+    const access = geminiAccess();
     const draft = aiKeyDraft;
     aiKeyDraft = "";
     let html = '<div class="card" id="ai-settings"><h2>Meal ideas</h2>';
@@ -1366,7 +1381,8 @@
       '" target="_blank" rel="noopener">Google AI Studio</a> API key. The app calls Google Gemini (<code>' +
       (S ? esc(S.PROVIDER.model) : "gemini-3.5-flash-lite") +
       "</code>) from this phone. The key stays in this browser only. It is not part of your backup or cloud account, and nothing is sent until you tap Generate.</p>";
-    if (saved) html += '<div class="note sage">A key is saved on this phone.</div>';
+    if (saved) html += '<div class="note sage">A key is saved on this phone. It is used instead of any default key.</div>';
+    else if (access.source === "default") html += '<div class="note sage">This copy has a default Gemini key. A key you paste here replaces it and stays on this phone.</div>';
     html +=
       '<label class="field">Google AI Studio API key<input id="ai-key" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="AIza…" value="' +
       esc(draft) +
@@ -1380,7 +1396,7 @@
   function generateIdeas() {
     const S = window.PPSuggest;
     if (!S) return;
-    const key = S.loadKey();
+    const key = geminiAccess().key;
     suggestSource = "ai";
     if (!key) {
       render();
@@ -1417,6 +1433,227 @@
       builtinRecipes = [];
     }
     recipesReady = true;
+  }
+
+  function geminiAccess() {
+    const S = window.PPSuggest;
+    if (!S || !S.activeKey) return { key: "", source: "" };
+    return S.activeKey();
+  }
+  function openSurprise() {
+    if (tab !== "surprise") lastTab = tab;
+    tab = "surprise";
+    dismissSheet();
+    if (!surpriseRecipe()) rollSurprise();
+    render();
+  }
+  function surprisePool() {
+    const S = window.PPSuggest;
+    const local = S ? S.filterByMeal(suggestionPool(), surpriseMeal) : [];
+    if (!surpriseAi || !S) return local;
+    return local.concat(S.filterByMeal(surpriseAiRecipes, surpriseMeal));
+  }
+  function surpriseRecipe() {
+    if (!surpriseId) return null;
+    return surprisePool().find((recipe) => (recipe.id || recipe.name) === surpriseId) || null;
+  }
+  function rollSurprise() {
+    const S = window.PPSuggest;
+    if (!S) return null;
+    const recipe = S.pickRandom(surprisePool(), Math.random, [surpriseId].concat(surpriseRecent));
+    if (!recipe) {
+      surpriseId = "";
+      return null;
+    }
+    surpriseId = recipe.id || recipe.name;
+    surpriseRecent = [surpriseId].concat(surpriseRecent.filter((id) => id !== surpriseId)).slice(0, 8);
+    return recipe;
+  }
+  function currentSurprise() {
+    const S = window.PPSuggest;
+    const recipe = surpriseRecipe();
+    if (!S || !recipe || !state.profile) return null;
+    const t = targets();
+    return S.portionFor(recipe, {
+      mode: surpriseMode,
+      servings: surpriseServings,
+      size: surpriseSize,
+      meal: surpriseMeal,
+      fallbackMeal: activeSuggestMeal(),
+      targets: t ? { calorieTarget: t.calorieTarget, proteinG: t.proteinG, carbsG: t.carbsG, fatG: t.fatG } : {},
+      logged: dayTotals(dayISO),
+    });
+  }
+  function surpriseFactsHtml(item) {
+    const r = item.recipe || {};
+    const lines = window.PPSuggest.scaleIngredients(r, item.scale);
+    let html = '<div class="suggest-head"><div class="suggest-badges">' + suggestBadges(item) + "</div>";
+    html += r.minutes ? '<span class="tiny muted">' + r.minutes + " min</span>" : "";
+    html += "</div><h3>" + esc(r.name) + "</h3>";
+    if (r.summary) html += '<p class="summary">' + esc(r.summary) + "</p>";
+    html += '<p class="meta">' + esc(item.fit) + " · logs to " + mealLabel(item.meal).toLowerCase() + "</p>";
+    html +=
+      '<div class="macro-pills"><span>' +
+      fmtKcal(item.macros.kcal) +
+      " kcal</span><span>" +
+      fmtG(item.macros.protein) +
+      "g protein</span><span>" +
+      fmtG(item.macros.carbs) +
+      "g carbs</span><span>" +
+      fmtG(item.macros.fat) +
+      "g fat</span></div>";
+    if (item.over) html += '<p class="note">This portion is over what you have left. You can still log it, switch to Fit, or re-roll.</p>';
+    html += '<div class="btn-row surprise-actions">';
+    html += '<button type="button" class="btn btn-ghost" data-act="surprise-roll">Re-roll</button>';
+    html +=
+      '<button type="button" class="btn btn-primary" data-act="log-surprise" data-meal="' +
+      esc(item.meal) +
+      '">Log it</button></div>';
+    if (r.source === "ai") html += '<p class="tiny muted">Estimated by Gemini, then scaled to this portion.</p>';
+    else if (r.source === "yours") html += '<p class="tiny muted">From a prep you saved.</p>';
+    else html += '<p class="tiny muted">Macros from USDA FoodData Central, scaled to this portion.</p>';
+    html += '<h3 class="tiny muted" style="margin:14px 0 4px">Ingredients</h3>';
+    lines.forEach((line) => {
+      const house = line.amount ? " · " + line.amount + (item.scale === 1 ? "" : " × " + item.scale) : "";
+      html += '<div class="ing"><div class="name">' + esc(line.name) + '</div><div class="amt">' + esc(line.grams + " g" + house) + "</div></div>";
+    });
+    if (r.steps && r.steps.length) {
+      html += '<h3 class="tiny muted" style="margin:14px 0 4px">Steps</h3><ol class="steps">';
+      r.steps.forEach((step) => {
+        html += "<li>" + esc(step) + "</li>";
+      });
+      html += "</ol>";
+    } else if (r.source === "yours") {
+      html += '<p class="hint">This prep does not have cooking steps saved.</p>';
+    }
+    return html;
+  }
+  function renderSurprise() {
+    const access = geminiAccess();
+    const hasKey = !!access.key;
+    if (surpriseAi && !hasKey) surpriseAi = false;
+    if (recipesReady && !surpriseRecipe() && surprisePool().length) rollSurprise();
+    const item = currentSurprise();
+    let html = topbar("Surprise me", "A meal when you are stuck");
+    html += '<div class="card">';
+    html += '<div class="field-label">Meal</div><div class="chips suggest-chips">';
+    [{ id: "any", label: "Any" }].concat(MEALS).forEach((m) => {
+      html +=
+        '<button type="button" class="chip' +
+        (surpriseMeal === m.id ? " on" : "") +
+        '" data-act="surprise-meal" data-meal="' +
+        m.id +
+        '" aria-pressed="' +
+        (surpriseMeal === m.id) +
+        '">' +
+        esc(m.label) +
+        "</button>";
+    });
+    html += '</div><div class="field-label">Portion</div><div class="segmented">';
+    [
+      { id: "fit", label: "Fit left" },
+      { id: "servings", label: "Servings" },
+      { id: "size", label: "Size" },
+    ].forEach((opt) => {
+      html +=
+        '<button type="button" class="' +
+        (surpriseMode === opt.id ? "on" : "") +
+        '" data-act="surprise-mode" data-mode="' +
+        opt.id +
+        '">' +
+        opt.label +
+        "</button>";
+    });
+    html += "</div>";
+    if (surpriseMode === "servings") {
+      html += '<div class="stepper">';
+      html += '<button type="button" data-act="surprise-servings" data-dir="-1" aria-label="Fewer servings">−</button>';
+      html += "<strong>" + esc(window.PPSuggest ? window.PPSuggest.portionLabel(surpriseServings) : surpriseServings) + "</strong>";
+      html += '<button type="button" data-act="surprise-servings" data-dir="1" aria-label="More servings">+</button>';
+      html += "</div>";
+    } else if (surpriseMode === "size") {
+      html += '<div class="chips suggest-chips">';
+      [
+        { id: "small", label: "Small" },
+        { id: "regular", label: "Regular" },
+        { id: "large", label: "Large" },
+      ].forEach((opt) => {
+        html +=
+          '<button type="button" class="chip' +
+          (surpriseSize === opt.id ? " on" : "") +
+          '" data-act="surprise-size" data-size="' +
+          opt.id +
+          '">' +
+          opt.label +
+          "</button>";
+      });
+      html += "</div>";
+      html += '<p class="hint">Small is 3/4 of the recipe, regular is 1 serving, large is 1 1/2.</p>';
+    } else {
+      html += '<p class="hint">Scales the recipe to this meal and the macros you still have left.</p>';
+    }
+    html +=
+      '<button type="button" class="chip' +
+      (surpriseAi ? " on" : "") +
+      (hasKey ? "" : " needs-key") +
+      '" data-act="surprise-ai"' +
+      (hasKey ? "" : " disabled") +
+      ' aria-pressed="' +
+      surpriseAi +
+      '">Include AI</button>';
+    if (!hasKey) html += '<p class="hint">Add a Google AI Studio key in You to mix in an AI idea. Re-roll still works offline.</p>';
+    else if (surpriseAi) html += '<p class="hint">Re-roll stays instant. New AI idea asks Gemini for one more recipe.</p>';
+    html += "</div>";
+    if (!recipesReady) {
+      html += '<div class="card"><p class="soft">Loading the recipe collection…</p></div>';
+      return html;
+    }
+    if (!item) {
+      html += '<div class="card"><h2>Nothing to draw</h2><p class="soft">No built-in recipe or prep matches that meal. Try Any.</p>';
+      html += '<button type="button" class="btn btn-primary btn-block" data-act="surprise-roll">Try again</button></div>';
+      return html;
+    }
+    html += '<article class="card suggest-item" id="surprise-card">' + surpriseFactsHtml(item) + "</article>";
+    if (hasKey && surpriseAi) {
+      html +=
+        '<button type="button" class="btn btn-outline btn-block" style="margin-top:10px" data-act="surprise-ai-new"' +
+        (surpriseAiBusy ? " disabled" : "") +
+        ">" +
+        (surpriseAiBusy ? "Asking Gemini…" : "New AI idea") +
+        "</button>";
+      if (surpriseAiError) html += '<p class="note">' + esc(surpriseAiError) + "</p>";
+    }
+    return html;
+  }
+  function requestSurpriseAi() {
+    const S = window.PPSuggest;
+    const key = geminiAccess().key;
+    if (!S || !key) return;
+    const meal = surpriseMeal !== "any" ? surpriseMeal : activeSuggestMeal();
+    const preview = rankFor(meal, [], false);
+    const req = ++surpriseAiRequest;
+    surpriseAi = true;
+    surpriseAiBusy = true;
+    surpriseAiError = "";
+    render();
+    S.generate(key, { meal: meal, remaining: preview.remaining, budget: preview.budget, count: 1 })
+      .then((result) => {
+        if (req !== surpriseAiRequest) return;
+        const recipes = (result && result.recipes) || [];
+        surpriseAiRecipes = recipes.concat(surpriseAiRecipes).slice(0, 6);
+        surpriseAiBusy = false;
+        if (recipes[0]) {
+          surpriseId = recipes[0].id || recipes[0].name;
+          surpriseRecent = [surpriseId].concat(surpriseRecent.filter((id) => id !== surpriseId)).slice(0, 8);
+        }
+        render();
+      })
+      .catch((err) => {
+        if (req !== surpriseAiRequest) return;
+        surpriseAiBusy = false;
+        surpriseAiError = (err && err.message) || "Could not get an AI idea.";
+        render();
+      });
   }
 
   /* ---------- Today ---------- */
@@ -3587,6 +3824,63 @@
     }
     if (act === "open-suggest") {
       openSuggest();
+      return;
+    }
+    if (act === "open-surprise") {
+      openSurprise();
+      return;
+    }
+    if (act === "surprise-meal") {
+      surpriseMeal = el.getAttribute("data-meal") || "any";
+      if (!surpriseRecipe()) rollSurprise();
+      render();
+      return;
+    }
+    if (act === "surprise-mode") {
+      surpriseMode = el.getAttribute("data-mode") || "fit";
+      render();
+      return;
+    }
+    if (act === "surprise-size") {
+      surpriseSize = el.getAttribute("data-size") || "regular";
+      surpriseMode = "size";
+      render();
+      return;
+    }
+    if (act === "surprise-servings") {
+      const dir = Number(el.getAttribute("data-dir")) || 0;
+      const next = Math.round((surpriseServings + dir * 0.25) * 4) / 4;
+      surpriseServings = Math.min(4, Math.max(0.25, next));
+      surpriseMode = "servings";
+      render();
+      return;
+    }
+    if (act === "surprise-ai") {
+      if (!geminiAccess().key) return;
+      surpriseAi = !surpriseAi;
+      if (surpriseAi && !surpriseAiRecipes.length) {
+        requestSurpriseAi();
+        return;
+      }
+      if (!surpriseAi && surpriseRecipe() && surpriseRecipe().source === "ai") rollSurprise();
+      render();
+      return;
+    }
+    if (act === "surprise-ai-new") {
+      requestSurpriseAi();
+      return;
+    }
+    if (act === "surprise-roll") {
+      rollSurprise();
+      render();
+      return;
+    }
+    if (act === "log-surprise") {
+      const item = currentSurprise();
+      if (!item) return toast("Roll a meal first.");
+      const meal = el.getAttribute("data-meal") || item.meal || "dinner";
+      const entry = logSuggestion(item, meal);
+      toast("Logged " + item.recipe.name + " (" + item.portion + ").", { day: dayISO, meal: meal, id: entry.id });
       return;
     }
     if (act === "suggest-meal") {
