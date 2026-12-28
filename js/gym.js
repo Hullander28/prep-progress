@@ -197,12 +197,14 @@
   }
 
   function migrateGym(raw) {
-    const g = Object.assign(emptyGym(), raw || {});
-    g.settings = Object.assign(defaultSettings(), (raw && raw.settings) || {});
-    g.settings.trainingBump = Object.assign(
-      defaultSettings().trainingBump,
-      (raw && raw.settings && raw.settings.trainingBump) || {}
-    );
+    const g = raw && typeof raw === "object" ? raw : emptyGym();
+    if (!raw || typeof raw !== "object") return g;
+    const blank = emptyGym();
+    Object.keys(blank).forEach((k) => {
+      if (g[k] == null) g[k] = blank[k];
+    });
+    g.settings = Object.assign(defaultSettings(), g.settings || {});
+    g.settings.trainingBump = Object.assign(defaultSettings().trainingBump, g.settings.trainingBump || {});
     g.workouts = Array.isArray(g.workouts) ? g.workouts : [];
     g.strengthGoals = Array.isArray(g.strengthGoals) ? g.strengthGoals : [];
     g.measurements = Array.isArray(g.measurements) ? g.measurements : [];
@@ -845,6 +847,9 @@
     const g = migrateGym(gym);
     const done = Object.assign({}, workout, { endedAt: new Date().toISOString() });
     (done.exercises || []).forEach((ex) => {
+      (ex.sets || []).forEach((s) => {
+        if (!s.done && Number(s.reps) > 0) s.done = true;
+      });
       if (ex.notes) g.exerciseNotes[ex.exerciseId] = ex.notes;
     });
     g.workouts = (g.workouts || []).filter((w) => w.id !== done.id).concat([done]);
@@ -853,16 +858,7 @@
     g.prs = computePrs(g);
     (g.strengthGoals || []).forEach((goal) => {
       if (goal.completedOn) return;
-      const pr = g.prs[goal.exerciseId];
-      if (!pr) return;
-      const hitWeight = goal.targetWeight != null && goal.targetWeight !== "" && pr.bestWeight >= Number(goal.targetWeight);
-      const hitReps = goal.targetReps != null && goal.targetReps !== "" && bestReps(g, goal.exerciseId) >= Number(goal.targetReps);
-      if ((goal.targetWeight && hitWeight) || (!goal.targetWeight && hitReps) || (goal.targetWeight && goal.targetReps && hitWeight && hitReps)) {
-        if (goal.targetWeight && !hitWeight) return;
-        if (goal.targetReps && !hitReps && !goal.targetWeight) return;
-        if (goal.targetWeight && hitWeight) goal.completedOn = done.date;
-        else if (!goal.targetWeight && hitReps) goal.completedOn = done.date;
-      }
+      if (goalHit(g, goal)) goal.completedOn = done.date;
     });
     return { gym: g, workout: done, prs: sessionPrHits({ workouts: g.workouts }, done) };
   }
@@ -880,13 +876,32 @@
     return best;
   }
 
+  function goalNeeds(goal) {
+    return {
+      weight: goal && goal.targetWeight != null && goal.targetWeight !== "",
+      reps: goal && goal.targetReps != null && goal.targetReps !== "",
+    };
+  }
+
+  function goalHit(gym, goal) {
+    const need = goalNeeds(goal);
+    if (!need.weight && !need.reps) return false;
+    const prs = (gym && gym.prs) || computePrs(gym);
+    const pr = prs[goal.exerciseId] || { bestWeight: 0 };
+    if (need.weight && (Number(pr.bestWeight) || 0) < Number(goal.targetWeight)) return false;
+    if (need.reps && bestReps(gym, goal.exerciseId) < Number(goal.targetReps)) return false;
+    return true;
+  }
+
   function goalProgress(gym, goal) {
     const prs = (gym && gym.prs) || computePrs(gym);
     const pr = prs[goal.exerciseId] || { bestWeight: 0 };
     const reps = bestReps(gym, goal.exerciseId);
-    let pct = 0;
-    if (goal.targetWeight) pct = Math.min(1, (Number(pr.bestWeight) || 0) / Number(goal.targetWeight));
-    else if (goal.targetReps) pct = Math.min(1, reps / Number(goal.targetReps));
+    const need = goalNeeds(goal);
+    const parts = [];
+    if (need.weight) parts.push(Math.min(1, (Number(pr.bestWeight) || 0) / Number(goal.targetWeight)));
+    if (need.reps) parts.push(Math.min(1, reps / Number(goal.targetReps)));
+    const pct = parts.length ? Math.min.apply(null, parts) : 0;
     return {
       pct: pct,
       bestWeight: pr.bestWeight || 0,
@@ -984,6 +999,7 @@
     swapExercise: swapExercise,
     finishWorkout: finishWorkout,
     bestReps: bestReps,
+    goalHit: goalHit,
     goalProgress: goalProgress,
     gymStreak: gymStreak,
     weekSessions: weekSessions,

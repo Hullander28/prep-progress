@@ -125,6 +125,7 @@ node tests/test_scaler.js
 node tests/test_gym.js
 python3 tests/test_surprise_ui.py
 python3 tests/test_gym_ui.py
+python3 tests/test_gym_qa.py
 python3 tests/test_barcode_scan.py
 python3 tests/run_e2e.py
 ```

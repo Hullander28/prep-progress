@@ -393,18 +393,21 @@
       showSheet: (next) => showSheet(next),
       dismissSheet: () => dismissSheet(),
       startRestLoop: () => startRestLoop(),
+      stopRestLoop: () => stopRestLoop(),
     });
     return gymUI;
+  }
+  function stopRestLoop() {
+    if (!restLoop) return;
+    clearInterval(restLoop);
+    restLoop = 0;
   }
   function startRestLoop() {
     if (restLoop) return;
     restLoop = setInterval(() => {
       const ui = ensureGymUI();
-      if (!ui || !ui.tickRest()) {
-        clearInterval(restLoop);
-        restLoop = 0;
-      }
-    }, 250);
+      if (!ui || !ui.tickRest()) stopRestLoop();
+    }, 1000);
   }
 
   function emptyDay() {
@@ -964,6 +967,7 @@
 
   function render() {
     applyTheme();
+    document.documentElement.classList.toggle("gym-resting", !!(state.gym && state.gym.rest));
     const root = document.getElementById("app");
     if (!foodsReady && !state.profile) {
       root.innerHTML =

@@ -54,6 +54,8 @@ const plates = G.plateCalc(135, 45, "us");
 assert.ok(plates.ok, JSON.stringify(plates));
 assert.strictEqual(JSON.stringify(plates.perSide), JSON.stringify([{ plate: 45, count: 1 }]));
 assert.strictEqual(G.formatPlates(plates, "lb"), "1×45 lb per side");
+const odd = G.plateCalc(137, 45, "us");
+assert.ok(!odd.ok && odd.leftover > 0, JSON.stringify(odd));
 
 const kg = G.plateCalc(60, 20, "metric");
 assert.ok(kg.ok, JSON.stringify(kg));
@@ -104,20 +106,25 @@ gym.exerciseNotes[first.exerciseId] = "seat pin 4";
 const again = G.startWorkoutFromPlan(gym, planned, "2026-12-29", "us");
 assert.strictEqual(again.activeWorkout.exercises[0].notes, "seat pin 4");
 
+gym.strengthGoals = [{ id: "g1", exerciseId: first.exerciseId, targetWeight: 135, targetReps: 20, completedOn: null }];
+const prog = G.goalProgress(gym, gym.strengthGoals[0]);
+assert.ok(prog.pct < 1, "both targets required " + prog.pct);
+assert.ok(!G.goalHit(gym, gym.strengthGoals[0]));
+gym.strengthGoals[0].targetReps = first.plan.repsMax;
+assert.ok(G.goalHit(gym, gym.strengthGoals[0]));
+
 const converted = G.convertGymUnits(gym, true);
 assert.ok(converted.workouts[0].exercises[0].sets[0].weight < 135);
 
 const empty = G.migrateGym(null);
 assert.ok(Array.isArray(empty.workouts));
 assert.strictEqual(empty.settings.restDefault, 90);
+const same = { workouts: [] };
+assert.strictEqual(G.migrateGym(same), same, "migrate in place");
 
 const custom = G.emptyCustomPlan({ daysPerWeek: 3, today: "2026-12-28" });
 assert.strictEqual(custom.days.length, 3);
 assert.strictEqual(custom.days[0].exercises.length, 0);
-
-gym.strengthGoals = [{ id: "g1", exerciseId: "bench", targetWeight: 135, targetReps: null, completedOn: null }];
-const prog = G.goalProgress(gym, gym.strengthGoals[0]);
-assert.ok(prog.pct >= 0);
 
 const streak = G.gymStreak(gym, monday);
 assert.strictEqual(streak.current, 1);

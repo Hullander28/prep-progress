@@ -717,13 +717,21 @@ html.kb-open .fab {
   align-items: center;
   gap: 2px;
   min-height: 52px;
+  min-width: 0;
   color: var(--muted);
-  font-size: 0.68rem;
+  font-size: 0.62rem;
   font-weight: 650;
   border-radius: 12px;
-  padding-top: 4px;
+  padding: 4px 1px 0;
 }
-.tabbar button svg { width: 22px; height: 22px; }
+.tabbar button svg { width: 20px; height: 20px; }
+.tabbar button span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: clip;
+  white-space: nowrap;
+  letter-spacing: -0.02em;
+}
 .tabbar button.on { color: var(--accent-2); }
 .tabbar button.on svg { transform: translateY(-1px); }
 
@@ -1390,9 +1398,10 @@ article.card + article.card, .card + article.card, article.card + .card { margin
 .fold-layout { display: flex; flex-direction: column; }
 .fold-meals { display: contents; }
 .fold-meals > .rings-card { order: 1; margin-top: 0; }
-.fold-side { order: 2; }
+.fold-meals > .gym-today-card { order: 2; margin-top: 14px; }
+.fold-side { order: 3; }
 .fold-side > .card { margin-top: 14px; }
-.fold-meals > .card:not(.rings-card) { order: 3; margin-top: 14px; }
+.fold-meals > .card:not(.rings-card):not(.gym-today-card) { order: 4; margin-top: 14px; }
 .journal-fold { display: block; }
 .journal-fold .fold-main { display: block; margin-top: 14px; }
 .journal-fold .fold-main > .btn { margin-bottom: 14px; }
@@ -1410,8 +1419,8 @@ article.card + article.card, .card + article.card, article.card + .card { margin
   .macro-col { width: 100%; }
   .btn-row { flex-wrap: wrap; }
   .btn-row .btn { flex: 1 1 calc(50% - 8px); min-width: 0; }
-  .tabbar button { font-size: 0.6rem; padding-left: 1px; padding-right: 1px; }
-  .tabbar button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tabbar button { font-size: 0.54rem; padding-left: 0; padding-right: 0; }
+  .tabbar button span { max-width: 100%; overflow: hidden; text-overflow: clip; white-space: nowrap; }
 }
 @media (max-width: 320px) {
   .topbar [data-act="goto-awards"] { display: none; }
@@ -1447,6 +1456,8 @@ article.card + article.card, .card + article.card, article.card + .card { margin
   }
   .shell[data-tab="today"] .fold-side > .card { margin-top: 0; }
   .shell[data-tab="today"] .fold-meals > .card:not(.rings-card) { margin-top: 14px; }
+  .shell[data-tab="today"] .fold-meals > .gym-today-card { order: 0; margin-bottom: 0; }
+  .shell[data-tab="today"] .gym-today-card .btn { max-width: none; }
 
   .shell[data-tab="journal"] .journal-fold {
     display: grid;
@@ -1604,8 +1615,6 @@ article.card + article.card, .card + article.card, article.card + .card { margin
 .entry .kcal { text-align: right; }
 
 /* Gym */
-.tabbar button { font-size: 0.62rem; }
-.tabbar button svg { width: 20px; height: 20px; }
 .gym-plan-day, .gym-hist-row, .gym-lib-row, .gym-pr-row, .gym-goal {
   display: flex;
   align-items: center;
@@ -1642,7 +1651,7 @@ article.card + article.card, .card + article.card, article.card + .card { margin
 .gym-set.done input { opacity: 0.72; }
 .gym-inc { display: flex; gap: 6px; margin: 6px 0 4px 36px; }
 .gym-inc button {
-  flex: 1; min-height: 36px; border-radius: 10px;
+  flex: 1; min-height: 44px; border-radius: 10px;
   background: var(--card-2); color: var(--ink-soft); font-weight: 700; font-size: 0.78rem;
 }
 .gym-edit-ex { padding: 10px 0; border-top: 1px solid var(--line); }
@@ -1674,8 +1683,14 @@ article.card + article.card, .card + article.card, article.card + .card { margin
 .gym-rest-time { font-weight: 800; font-size: 1.15rem; min-width: 3.2ch; }
 .gym-rest-actions { display: flex; gap: 4px; }
 .gym-rest-actions button {
-  min-height: 36px; min-width: 40px; border-radius: 10px;
+  min-height: 44px; min-width: 44px; border-radius: 10px;
   background: var(--card-2); font-weight: 700; font-size: 0.78rem;
+}
+html.gym-resting .shell {
+  padding-bottom: calc(var(--tabbar-h) + var(--safe-b) + 168px);
+}
+html.gym-resting .gym-rest-banner {
+  bottom: calc(var(--tabbar-h) + var(--safe-b) + 12px);
 }
 .gym-barbell {
   display: flex; align-items: center; justify-content: center;
@@ -1694,13 +1709,17 @@ article.card + article.card, .card + article.card, article.card + .card { margin
 .gym-plate.p35, .gym-plate.p20 { height: 58px; }
 .gym-plate.p10, .gym-plate.p5 { height: 44px; background: var(--accent-2); }
 .gym-plate.p2_5, .gym-plate.p1_25 { height: 34px; background: var(--gold); color: #fff; }
-.gym-today-card { margin-top: 14px; }
+.gym-today-card { margin-top: 14px; margin-bottom: 76px; }
+.shell[data-tab="today"] .gym-today-card .btn { max-width: calc(100% - 68px); }
 .chip-wrap { display: flex; flex-wrap: wrap; gap: 8px; }
-@media (max-width: 360px) {
-  .tabbar button { font-size: 0.55rem; }
+@media (max-width: 380px) {
+  .tabbar { padding-left: 2px; padding-right: 2px; }
+  .tabbar button { font-size: 0.5rem; }
   .tabbar button svg { width: 18px; height: 18px; }
   .gym-edit-grid { grid-template-columns: 1fr 1fr; }
   .gym-inc { margin-left: 0; }
+  .gym-rest-banner { grid-template-columns: auto 1fr; }
+  .gym-rest-actions { grid-column: 1 / -1; }
 }
 @media (min-width: 600px) {
   .shell[data-tab="gym"] { max-width: 960px; }
