@@ -16,6 +16,11 @@ assert.ok(G && C, "gym loaded");
 assert.ok(G.LIBRARY.length >= 70, "library size " + G.LIBRARY.length);
 assert.ok(G.findExercise("bench"));
 assert.strictEqual(G.findExercise("bench").muscle, "Chest");
+G.LIBRARY.forEach((ex) => {
+  assert.ok(ex.setup && ex.cue && ex.avoid, "cues for " + ex.id);
+});
+const benchForm = G.formFor("bench");
+assert.ok(benchForm.cue && benchForm.secondary.indexOf("Triceps") >= 0);
 
 const swaps = G.swapsFor("bench", "gym");
 assert.ok(swaps.some((x) => x.id === "db-bench"), "bench swaps to db bench");
@@ -96,11 +101,27 @@ assert.strictEqual(gym.workouts.length, 1);
 assert.ok(!gym.activeWorkout);
 assert.ok(gym.prs[first.exerciseId]);
 assert.ok(gym.prs[first.exerciseId].bestWeight >= 135);
+const emptyPrGym = G.emptyGym();
+emptyPrGym.workouts = [{
+  id: "w-empty",
+  date: "2026-12-28",
+  exercises: [
+    { exerciseId: "bench", sets: [{ weight: 135, reps: 8, done: true }] },
+    { exerciseId: "ohp", sets: [{ weight: 95, reps: 8, done: false }] },
+  ],
+}];
+const emptyPrs = G.computePrs(emptyPrGym);
+assert.ok(emptyPrs.bench && emptyPrs.bench.bestWeight === 135);
+assert.ok(!emptyPrs.ohp, "incomplete lifts should not create zero PRs");
 assert.ok(finished.prs.length >= 1);
 
 const pre = G.prefillSets(gym, first.exerciseId, 3);
 assert.strictEqual(pre[0].weight, 135);
 assert.strictEqual(pre[0].done, false);
+gym.workouts[0].exercises[0].sets.push({ weight: 0, reps: 0, done: false });
+const preMore = G.prefillSets(gym, first.exerciseId, 4);
+assert.strictEqual(preMore[3].weight, 135);
+assert.strictEqual(preMore[3].reps, first.plan.repsMax);
 
 gym.exerciseNotes[first.exerciseId] = "seat pin 4";
 const again = G.startWorkoutFromPlan(gym, planned, "2026-12-29", "us");

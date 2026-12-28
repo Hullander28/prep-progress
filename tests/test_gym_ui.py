@@ -132,7 +132,7 @@ def main():
             assert page.locator("text=per side").first.is_visible()
 
             page.locator("[data-act='back-tab']").click()
-            page.locator("[data-act='gym-view'][data-view='goals']").click()
+            page.locator("[data-act='gym-view'][data-view='goals']").first.click()
             page.wait_for_selector("#gym-goal-w")
             page.fill("#gym-goal-w", "185")
             page.locator("[data-act='gym-add-goal']").click()

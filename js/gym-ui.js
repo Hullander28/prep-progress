@@ -99,6 +99,54 @@
       return html;
     }
 
+    function infoBtn(id) {
+      return (
+        '<button type="button" class="gym-info" data-act="gym-form" data-id="' +
+        esc(id) +
+        '" aria-label="Form cues">i</button>'
+      );
+    }
+
+    function gymNav() {
+      const items = [
+        [gym().plan ? "plan" : "setup", "Plan"],
+        ["library", "Library"],
+        ["history", "History"],
+        ["goals", "Goals"],
+      ];
+      return (
+        '<div class="gym-nav" role="tablist" aria-label="Gym sections">' +
+        items
+          .map((pair) => '<button type="button" class="chip" data-act="gym-view" data-view="' + pair[0] + '">' + pair[1] + "</button>")
+          .join("") +
+        "</div>"
+      );
+    }
+
+    function heroCard() {
+      const g = gym();
+      const iso = C.localISODate();
+      const streak = G.gymStreak(g, iso);
+      const weekStart = C.addDaysISO(iso, -((new Date(iso + "T12:00:00").getDay() + 6) % 7));
+      const done = G.weekSessions(g, weekStart);
+      const target = (g.plan && g.plan.active && g.plan.daysPerWeek) || 0;
+      const pct = target ? Math.min(100, Math.round((done / target) * 100)) : done ? 100 : 0;
+      const planned = G.plannedDayFor(g.plan, iso);
+      let html = '<div class="card gym-hero">';
+      html += '<div class="gym-hero-kicker">' + (G.isTrainingDay(g, iso) ? "Training day" : "Rest day") + "</div>";
+      html += "<h2>" + (g.plan ? esc(g.plan.name) : "Build your week") + "</h2>";
+      html += '<p class="soft" style="margin:0 0 10px">' + (planned ? "Today: " + esc(planned.name) : g.plan ? "No session scheduled today." : "Pick a goal and we’ll suggest a split.") + "</p>";
+      html += '<div class="gym-hero-stats">';
+      html += '<div><div class="lbl">This week</div><div class="val">' + done + (target ? " / " + target : "") + "</div></div>";
+      html += '<div><div class="lbl">Streak</div><div class="val">' + streak.current + "</div></div>";
+      html += '<div><div class="lbl">Sessions</div><div class="val">' + streak.sessions + "</div></div>";
+      html += "</div>";
+      html += '<div class="bar gym-hero-bar"><span style="width:' + pct + '%"></span></div>';
+      html += '<div class="tiny muted" style="margin-top:6px">' + (target ? pct + "% of this week’s plan" : "Log a session to start the week") + "</div>";
+      html += "</div>";
+      return html;
+    }
+
     function renderHome() {
       const g = gym();
       const iso = C.localISODate();
@@ -106,10 +154,12 @@
       const streak = G.gymStreak(g, iso);
       const prs = g.prs && Object.keys(g.prs).length ? g.prs : G.computePrs(g);
       let html = top("Gym", "Plans, lifts, and recovery — offline.");
+      html += gymNav();
+      html += heroCard();
       html += '<div class="fold-layout gym-fold"><div class="gym-main">';
       html += '<div class="card"><h2>Body weight</h2>' + weightSnapshot() + "</div>";
 
-      html += '<div class="card">';
+      html += '<div class="card gym-today-panel">';
       html += '<div class="row"><h2 style="margin:0">Today</h2><span class="pill">' + (G.isTrainingDay(g, iso) ? "Training day" : "Rest day") + "</span></div>";
       if (g.activeWorkout) {
         html += '<p class="soft">In progress: ' + esc(g.activeWorkout.name) + "</p>";
@@ -141,18 +191,24 @@
       html += "</div>";
 
       html += '<div class="card"><div class="row"><h2 style="margin:0">Strength goals</h2><button class="btn-text" data-act="gym-view" data-view="goals">Manage</button></div>';
-      if (!(g.strengthGoals || []).length) html += '<p class="soft">Set a target for bench, squat, or any lift.</p>';
+      if (!(g.strengthGoals || []).length) html += '<div class="gym-empty"><strong>No strength goals yet</strong><p>Set a target for bench, squat, or any lift.</p></div>';
       (g.strengthGoals || []).slice(0, 4).forEach((goal) => {
         html += goalRow(goal, prs);
       });
       html += "</div>";
 
-      const prIds = Object.keys(prs).slice(0, 4);
+      const prIds = Object.keys(prs)
+        .filter((id) => prs[id] && (prs[id].bestWeight > 0 || prs[id].bestVolume > 0 || prs[id].bestE1rm > 0))
+        .sort((a, b) => (prs[b].bestE1rm || 0) - (prs[a].bestE1rm || 0))
+        .slice(0, 4);
+      const prMax = prIds.reduce((m, id) => Math.max(m, prs[id].bestE1rm || 0), 0);
       html += '<div class="card"><h2>Recent PRs</h2>';
-      if (!prIds.length) html += '<p class="soft">Finish a workout to start tracking best weight, estimated 1RM, and volume.</p>';
+      if (!prIds.length) html += '<div class="gym-empty"><strong>No PRs yet</strong><p>Finish a workout to start tracking best weight, estimated 1RM, and volume.</p></div>';
       prIds.forEach((id) => {
         const rec = prs[id];
-        html += '<div class="gym-pr-row"><div class="name">' + esc(G.exerciseName(id, g)) + '</div><div class="meta">Best ' + rec.bestWeight + " " + wUnit() + " · e1RM " + rec.bestE1rm + " · vol " + rec.bestVolume + "</div></div>";
+        const pct = prMax ? Math.max(8, Math.round(((rec.bestE1rm || 0) / prMax) * 100)) : 0;
+        html += '<div class="gym-pr-row"><div><div class="name">' + esc(G.exerciseName(id, g)) + '</div><div class="meta">Best ' + rec.bestWeight + " " + wUnit() + " · e1RM " + rec.bestE1rm + " · vol " + rec.bestVolume + "</div>";
+        html += '<div class="bar gym-pr-bar"><span style="width:' + pct + '%"></span></div></div>' + infoBtn(id) + "</div>";
       });
       html += "</div>";
       html += "</div><div class=\"gym-side\">";
@@ -168,7 +224,7 @@
 
       const recent = (g.workouts || []).slice().sort((a, b) => (b.date + (b.endedAt || "")).localeCompare(a.date + (a.endedAt || ""))).slice(0, 5);
       html += '<div class="card"><div class="row"><h2 style="margin:0">History</h2><button class="btn-text" data-act="gym-view" data-view="history">See all</button></div>';
-      if (!recent.length) html += '<p class="soft">No workouts yet.</p>';
+      if (!recent.length) html += '<div class="gym-empty"><strong>No workouts yet</strong><p>Start a plan session or a quick workout.</p></div>';
       recent.forEach((w) => {
         html += historyRow(w);
       });
@@ -219,7 +275,7 @@
     function renderSetup() {
       const g = gym();
       const draft = host.getGymDraft();
-      let html = top("Build a plan", "We’ll suggest a weekly split you can edit.");
+      let html = top("Build a plan", "Pick a goal, days, and equipment.");
       html += '<div class="card"><h2>Goal</h2><div class="chip-wrap">';
       G.GOALS.forEach((goal) => {
         html += '<button type="button" class="chip' + (draft.goal === goal.id ? " on" : "") + '" data-act="gym-draft" data-k="goal" data-v="' + goal.id + '">' + esc(goal.label) + "</button>";
@@ -237,7 +293,7 @@
       });
       html += "</div>";
       html += '<button class="btn btn-primary btn-block" style="margin-top:16px" data-act="gym-generate">Generate plan</button>';
-      html += '<button class="btn btn-ghost btn-block" data-act="gym-custom-plan">Start a custom plan</button>';
+      html += '<button class="btn btn-ghost btn-block" style="margin-top:10px" data-act="gym-custom-plan">Start a custom plan</button>';
       if (g.plan) html += '<p class="hint">Generating replaces the current weekly plan. Workout history stays.</p>';
       html += "</div>";
       return html;
@@ -264,7 +320,7 @@
         html += "</select></label>";
         (d.exercises || []).forEach((ex, ei) => {
           html += '<div class="gym-edit-ex">';
-          html += '<div class="name">' + esc(G.exerciseName(ex.exerciseId, g)) + "</div>";
+          html += '<div class="row"><div class="name">' + esc(G.exerciseName(ex.exerciseId, g)) + "</div>" + infoBtn(ex.exerciseId) + "</div>";
           html += '<div class="gym-edit-grid">';
           html += '<label>Sets<input type="number" inputmode="numeric" class="gym-pex" data-day="' + di + '" data-ex="' + ei + '" data-f="sets" value="' + esc(ex.sets) + '"></label>';
           html += '<label>Min<input type="number" inputmode="numeric" class="gym-pex" data-day="' + di + '" data-ex="' + ei + '" data-f="repsMin" value="' + esc(ex.repsMin) + '"></label>';
@@ -296,7 +352,7 @@
         const nudge = G.overloadNudge(ex, ex.plan, units());
         html += '<div class="card gym-ex-card">';
         html += '<div class="row"><h2 style="margin:0">' + esc(ex.name || G.exerciseName(ex.exerciseId, g)) + "</h2>";
-        if (hits) html += '<span class="pill gym-pr-badge">PR</span>';
+        html += '<div class="gym-ex-actions">' + (hits ? '<span class="pill gym-pr-badge">PR</span>' : "") + infoBtn(ex.exerciseId) + "</div>";
         html += "</div>";
         if (ex.plan) html += '<p class="tiny muted">' + ex.plan.sets + " × " + ex.plan.repsMin + "–" + ex.plan.repsMax + " · rest " + ex.plan.restSec + "s</p>";
         if (last) html += '<p class="tiny muted">Last time: ' + lastSummary(last.block, unit) + "</p>";
@@ -356,9 +412,10 @@
     function restControls() {
       const g = gym();
       const def = (g.settings && g.settings.restDefault) || 90;
+      const liveRest = g.rest && g.rest.duration;
       let html = '<div class="card gym-rest-card"><h2>Rest timer</h2><div class="gym-rest-presets">';
       [60, 90, 120, 180].forEach((s) => {
-        html += '<button type="button" class="chip' + (def === s ? " on" : "") + '" data-act="gym-rest-start" data-s="' + s + '">' + s + "s</button>";
+        html += '<button type="button" class="chip' + ((liveRest || def) === s ? " on" : "") + '" data-act="gym-rest-start" data-s="' + s + '">' + s + "s</button>";
       });
       html += "</div>";
       html += '<div class="btn-row"><button class="btn btn-ghost" data-act="gym-rest-pause">' + (g.rest && g.rest.paused ? "Resume" : "Pause") + "</button>";
@@ -401,7 +458,7 @@
     function renderHistory() {
       const g = gym();
       const list = (g.workouts || []).slice().sort((a, b) => (b.date + (b.endedAt || "")).localeCompare(a.date + (a.endedAt || "")));
-      let html = top("History", "View, edit, repeat, or delete a session.");
+      let html = top("History", "Repeat, edit, or delete sessions.");
       if (!list.length) html += '<div class="card"><p class="soft">No workouts logged yet.</p></div>';
       list.forEach((w) => {
         html += '<div class="card">' + historyRow(w);
@@ -456,6 +513,7 @@
             " · " +
             esc(ex.equipment) +
             "</div></div>" +
+            infoBtn(ex.id) +
             '<button class="btn btn-ghost" data-act="gym-lib-pick" data-id="' +
             esc(ex.id) +
             '">' +
@@ -467,7 +525,7 @@
     }
 
     function renderLibrary() {
-      let html = top("Exercise library", "Offline, grouped by muscle and equipment.");
+      let html = top("Exercise library", "Search by muscle and equipment.");
       const draft = host.getGymDraft();
       html += '<div class="search-box">' + host.icon("search") + '<input type="search" id="gym-lib-q" placeholder="Search exercises…" value="' + esc(draft.q || "") + '"></div>';
       html += '<div class="chip-wrap" style="margin-top:10px"><button class="chip' + (!draft.muscle || draft.muscle === "all" ? " on" : "") + '" data-act="gym-lib-muscle" data-v="all">All</button>';
@@ -579,8 +637,8 @@
       });
       html += '</select></label><div class="grid-2">';
       html += '<label class="field">Minutes<input id="gym-cardio-min" type="number" inputmode="decimal" value="15"></label>';
-      html += '<label class="field">Distance <span class="muted">(optional)</span><input id="gym-cardio-dist" type="number" inputmode="decimal"></label></div>';
-      html += '<div class="grid-2"><label class="field">Calories <span class="muted">(optional)</span><input id="gym-cardio-kcal" type="number" inputmode="numeric"></label>';
+      html += '<label class="field">Distance<input id="gym-cardio-dist" type="number" inputmode="decimal" placeholder="Optional"></label></div>';
+      html += '<div class="grid-2"><label class="field">Calories<input id="gym-cardio-kcal" type="number" inputmode="numeric" placeholder="Optional"></label>';
       html += '<label class="field">Note<input id="gym-cardio-note" type="text"></label></div>';
       html += '<button class="btn btn-primary btn-block" data-act="gym-add-cardio" data-kind="' + kind + '">Log cardio</button>';
       return html;
@@ -617,6 +675,24 @@
       html += '<label class="field">Carbs (g)<input id="gym-bump-c" type="number" value="' + esc(bump.carbs) + '"></label>';
       html += '<label class="field">Fat (g)<input id="gym-bump-f" type="number" value="' + esc(bump.fat) + '"></label></div>';
       html += '<button class="btn btn-ghost btn-block" data-act="gym-save-settings">Save bump</button></div>';
+      return html;
+    }
+
+    function renderFormSheet() {
+      const sheet = host.getSheet() || {};
+      const form = G.formFor(sheet.exerciseId, gym());
+      let html = '<div class="gym-form-sheet">';
+      html += "<h2>" + esc(form.name) + "</h2>";
+      html += '<div class="gym-muscle-pills"><span class="pill">' + esc(form.muscle) + "</span>";
+      (form.secondary || []).forEach((m) => {
+        html += '<span class="pill muted-pill">' + esc(m) + "</span>";
+      });
+      html += "</div>";
+      html += '<p class="tiny muted">' + (form.equipment ? esc(form.equipment) : "Form cues") + "</p>";
+      html += '<div class="gym-form-block"><div class="lbl">Setup</div><p>' + esc(form.setup) + "</p></div>";
+      html += '<div class="gym-form-block"><div class="lbl">Cue</div><p>' + esc(form.cue) + "</p></div>";
+      html += '<div class="gym-form-block avoid"><div class="lbl">Avoid</div><p>' + esc(form.avoid) + "</p></div>";
+      html += "</div>";
       return html;
     }
 
@@ -746,6 +822,11 @@
       if (act === "goto-weight") {
         host.setTab("weight");
         host.render();
+        return true;
+      }
+      if (act === "gym-form") {
+        if (view() === "live") readLiveInputs();
+        host.showSheet({ type: "gym-form", exerciseId: el.getAttribute("data-id") });
         return true;
       }
       if (act === "gym-view") {
@@ -1308,6 +1389,7 @@
       restBanner: restBanner,
       tickRest: tickRest,
       renderSwapSheet: renderSwapSheet,
+      renderFormSheet: renderFormSheet,
       readLiveInputs: readLiveInputs,
     };
   }

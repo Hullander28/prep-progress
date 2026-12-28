@@ -3410,6 +3410,7 @@
     else if (s.type === "suggest-detail") inner += sheetSuggestDetail();
     else if (s.type === "weigh-in") inner += sheetWeighIn();
     else if (s.type === "gym-swap") inner += (ensureGymUI() ? ensureGymUI().renderSwapSheet() : "<h2>Swap</h2>");
+    else if (s.type === "gym-form") inner += (ensureGymUI() && ensureGymUI().renderFormSheet ? ensureGymUI().renderFormSheet() : "<h2>Form</h2>");
     else if (s.type === "sign-in") inner += sheetSignIn();
     else if (s.type === "sync-conflict") inner += sheetSyncConflict();
     else inner += "<h2>Hmm</h2><p>Something went missing.</p>";
@@ -5506,6 +5507,12 @@
       }
     });
     window.addEventListener("focusout", () => setTimeout(syncKeyboardChrome, 50));
+    window.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape" && sheet) {
+        ev.preventDefault();
+        requestSheetBack();
+      }
+    });
     window.addEventListener("beforeinstallprompt", (e) => {
       e.preventDefault();
       deferredInstall = e;

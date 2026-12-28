@@ -112,6 +112,15 @@ def run_flow(page, label):
     tab_ok(page, label)
     page.evaluate("() => window.PPApp.setTab('gym')")
     page.wait_for_selector("text=Body weight")
+    page.wait_for_selector(".gym-hero")
+    page.locator(".gym-lib-row .gym-info, [data-act='gym-view'][data-view='library']").first.click()
+    if page.locator("#gym-lib-q").count():
+        page.locator(".gym-info").first.click()
+        page.wait_for_selector("text=Setup")
+        page.wait_for_selector("text=Cue")
+        page.evaluate("""() => document.querySelector('.backdrop[data-act="close-sheet"]').click()""")
+        page.locator("[data-act='back-tab']").click()
+        page.wait_for_selector(".gym-hero")
 
     page.locator("[data-act='gym-view'][data-view='setup']").first.click()
     page.locator("[data-act='gym-draft'][data-k='goal'][data-v='strength']").click()
@@ -161,7 +170,11 @@ def run_flow(page, label):
     page.fill("#gym-lib-q", "bench press")
     page.locator("[data-act='gym-lib-pick']").first.click()
     page.wait_for_selector(".gym-set-w")
-    touch_ok(page, ".gym-inc button, .gym-check", label + " live")
+    page.locator(".gym-ex-card .gym-info").first.click()
+    page.wait_for_selector("text=Avoid")
+    page.evaluate("""() => document.querySelector('.backdrop[data-act="close-sheet"]').click()""")
+    page.wait_for_selector(".gym-set-w")
+    touch_ok(page, ".gym-inc button, .gym-check, .gym-info", label + " live")
 
     page.fill(".gym-set-w", "135")
     page.fill(".gym-set-r", "5")
@@ -307,7 +320,7 @@ def check_sw():
     ]
     missing = [n for n in needed if n not in SW]
     assert not missing, missing
-    assert "pp-v15-" in SW
+    assert "pp-v16-" in SW
 
 
 def main():

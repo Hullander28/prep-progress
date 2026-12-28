@@ -142,14 +142,112 @@
     ["jump-rope", "Jump Rope", "Cardio", "bodyweight", "cardio", "cardio"],
   ];
 
-  const LIBRARY = RAW.map((r) => ({
-    id: r[0],
-    name: r[1],
-    muscle: r[2],
-    equipment: r[3],
-    swap: r[4],
-    kind: r[5],
-  }));
+  /* setup, cue, avoid, secondary muscles */
+  const CUES = {
+    bench: ["Lie with eyes under the bar, feet planted, shoulder blades squeezed.", "Lower to mid-chest, then press up and slightly back.", "Don't bounce the bar or flare the elbows straight out.", ["Triceps", "Shoulders"]],
+    "db-bench": ["Lie back with dumbbells over the chest, wrists stacked.", "Press up and in without clanking the bells.", "Don't drop the elbows far below the bench.", ["Triceps", "Shoulders"]],
+    "incline-bb": ["Set the bench to about 30°, grip just outside shoulder width.", "Lower to the upper chest and press over the shoulders.", "Don't turn it into a flat press by sitting too upright.", ["Shoulders", "Triceps"]],
+    "incline-db": ["Use a moderate incline and start with bells at the upper chest.", "Press up and slightly together, ribs down.", "Don't over-arch to turn it into a flat press.", ["Shoulders", "Triceps"]],
+    "machine-chest": ["Set the seat so handles sit at mid-chest.", "Press without locking out hard, then control the return.", "Don't let the shoulders roll forward at the end.", ["Triceps", "Shoulders"]],
+    "cable-fly": ["Stand centered, slight forward lean, soft elbows.", "Sweep the handles together in a wide arc.", "Don't turn it into a press by bending the elbows more.", ["Shoulders"]],
+    "db-fly": ["Lie flat, bells above the chest, slight elbow bend.", "Open wide, then hug the arms back together.", "Don't go so deep that the shoulders shrug forward.", ["Shoulders"]],
+    pushup: ["Hands under shoulders, body in one line from head to heels.", "Lower the chest as a unit, then push the floor away.", "Don't let the hips sag or the head poke forward.", ["Triceps", "Core"]],
+    dip: ["Support on parallel bars, slight forward lean.", "Lower until the shoulders are about level with the elbows.", "Don't shrug or drop into a painful depth.", ["Triceps", "Shoulders"]],
+    "decline-pushup": ["Feet elevated, hands under shoulders, body straight.", "Lower the chest, then press back to a strong plank.", "Don't pike the hips or collapse the lower back.", ["Shoulders", "Triceps"]],
+    deadlift: ["Bar over mid-foot, hips higher than knees, lats tight.", "Push the floor away and stand tall without leaning back.", "Don't round the lower back or yank the bar off the floor.", ["Hamstrings", "Glutes", "Core"]],
+    rdl: ["Soft knees, bar close to the thighs, proud chest.", "Hinge the hips back until you feel the hamstrings.", "Don't squat the weight down or round to chase depth.", ["Glutes", "Back"]],
+    "db-rdl": ["Hold bells in front of the thighs, knees soft.", "Push the hips back and keep the bells close.", "Don't let the bells drift forward or the back round.", ["Glutes", "Back"]],
+    "bb-row": ["Hinge to about 45°, bar hanging under the shoulders.", "Pull to the lower ribs and squeeze the shoulder blades.", "Don't jerk with the lower back or stand up as you row.", ["Biceps", "Core"]],
+    "db-row": ["One hand and knee on a bench, back flat.", "Pull the elbow toward the hip, then lower fully.", "Don't rotate the torso to heave the weight.", ["Biceps"]],
+    "cable-row": ["Sit tall, feet braced, slight knee bend.", "Pull the handle to the belly and pause.", "Don't rock backward to finish the rep.", ["Biceps"]],
+    "machine-row": ["Chest on the pad, handles in a full stretch.", "Drive the elbows back without shrugging.", "Don't yank with momentum.", ["Biceps"]],
+    pullup: ["Hang with a shoulder-width overhand grip.", "Pull the chest toward the bar, then lower to a full hang.", "Don't kip unless you mean to, or stop halfway down.", ["Biceps", "Core"]],
+    chinup: ["Underhand grip, hang long through the shoulders.", "Pull until the chin clears the bar, then control down.", "Don't swing or shrug at the top.", ["Biceps"]],
+    "lat-pulldown": ["Thighs locked, slight lean, grip just outside shoulders.", "Pull the bar to the upper chest and lead with the elbows.", "Don't yank behind the neck or lean way back.", ["Biceps"]],
+    "inverted-row": ["Body straight under a bar or rings, heels down.", "Pull the chest to the bar and keep the hips up.", "Don't sag the hips or crane the neck.", ["Biceps", "Core"]],
+    "face-pull": ["Rope at face height, step back to tension the cable.", "Pull toward the forehead and rotate the hands apart.", "Don't shrug or turn it into a heavy row.", ["Shoulders"]],
+    "db-shrug": ["Stand tall, bells at the sides, arms long.", "Elevate the shoulders straight up, then lower slowly.", "Don't roll the shoulders or bend the elbows.", []],
+    superman: ["Lie face down, arms long, legs straight.", "Lift the chest and thighs a few inches and breathe.", "Don't crank the neck up to look forward.", ["Glutes"]],
+    "good-morning": ["Bar on the upper back, soft knees, brace.", "Hinge until the torso is near parallel, then stand.", "Don't round the back or turn it into a squat.", ["Glutes", "Back"]],
+    ohp: ["Bar on the front delts, grip just outside shoulders.", "Press overhead and move the head through at lockout.", "Don't lean back hard or press the bar forward.", ["Triceps", "Core"]],
+    "db-ohp": ["Bells at shoulder height, wrists stacked, ribs down.", "Press up and slightly in without banging the bells.", "Don't over-arch or let the elbows flare wildly.", ["Triceps"]],
+    "machine-ohp": ["Seat so handles start at shoulder height.", "Press up, then lower with control.", "Don't shrug into the top of the rep.", ["Triceps"]],
+    "pike-pushup": ["Hips high, head between the hands, body like an inverted V.", "Lower the crown toward the floor, then press up.", "Don't collapse into a regular push-up.", ["Triceps", "Core"]],
+    "lat-raise": ["Stand tall, bells at the sides, slight elbow bend.", "Raise to about shoulder height, pinkies slightly up.", "Don't swing or shrug the traps to finish.", []],
+    "prone-y": ["Lie face down, arms in a Y, thumbs up.", "Lift the arms without shrugging toward the ears.", "Don't yank the head up.", ["Back"]],
+    "cable-lat": ["Stand side-on, cable in the far hand.", "Raise out to the side to shoulder height.", "Don't lean away and turn it into a swing.", []],
+    "rear-fly": ["Hinge forward, bells hanging, soft elbows.", "Open the arms out and squeeze the rear delts.", "Don't stand up as you lift.", ["Back"]],
+    arnold: ["Start with palms facing you at shoulder height.", "Rotate as you press so palms face forward at the top.", "Don't rush the rotation or over-arch.", ["Triceps"]],
+    "bb-curl": ["Stand tall, shoulder-width grip, elbows by the ribs.", "Curl without swinging, then lower fully.", "Don't lean back or let the elbows drift forward.", []],
+    "db-curl": ["Arms long, palms forward or rotating as you lift.", "Curl one or both bells and squeeze at the top.", "Don't swing the hips.", []],
+    hammer: ["Neutral grip, elbows pinned lightly.", "Curl and keep the wrists straight.", "Don't rock the torso.", []],
+    "cable-curl": ["Face the stack, elbows still.", "Curl the handle up and lower to a full stretch.", "Don't step back and lean into the cable.", []],
+    "incline-curl": ["Sit back on an incline, arms hanging long.", "Curl without letting the elbows drift forward.", "Don't swing the bells up.", []],
+    "close-bench": ["Grip about shoulder width, elbows tucked.", "Lower to the lower chest and press up.", "Don't flare the elbows or bounce the bar.", ["Chest", "Shoulders"]],
+    skull: ["Lie flat, bar or EZ bar over the forehead line.", "Bend only at the elbows, then extend.", "Don't flare the elbows or drop the bar toward the face.", []],
+    "tri-pushdown": ["Elbows pinned, slight forward lean.", "Push the handle down until the arms are straight.", "Don't let the elbows drift forward.", []],
+    "oh-tri": ["Hold one bell overhead, elbows close.", "Lower behind the head, then extend fully.", "Don't flare the elbows wide.", []],
+    "bench-dip": ["Hands on a bench behind you, legs out or bent.", "Lower until the upper arms are about parallel.", "Don't shrug or drop into a deep painful range.", ["Chest", "Shoulders"]],
+    "diamond-pushup": ["Hands close under the chest, body straight.", "Lower with elbows tracking back, then press up.", "Don't let the hips sag.", ["Chest", "Core"]],
+    squat: ["Bar on the upper back, feet about shoulder width.", "Sit down between the hips and keep the knees tracking toes.", "Don't let the knees cave or the chest collapse.", ["Glutes", "Core"]],
+    "front-squat": ["Bar on the front delts, elbows high.", "Sit down tall and keep the torso upright.", "Don't let the elbows drop or the heels lift.", ["Glutes", "Core"]],
+    goblet: ["Hold one bell at the chest, elbows in.", "Squat between the knees and keep the chest tall.", "Don't let the bell pull you forward.", ["Glutes", "Core"]],
+    "leg-press": ["Feet mid-platform, back flat on the pad.", "Lower until the knees are near 90°, then press.", "Don't lock out hard or let the hips roll up.", ["Glutes"]],
+    hack: ["Back on the pad, feet slightly forward.", "Squat down under control and drive through mid-foot.", "Don't bounce out of the bottom.", ["Glutes"]],
+    "bw-squat": ["Feet about shoulder width, arms forward for balance.", "Sit down and keep the heels planted.", "Don't let the knees cave inward.", ["Glutes"]],
+    "split-squat": ["Long stance, torso tall, front foot planted.", "Drop the back knee toward the floor, then drive up.", "Don't let the front knee cave in.", ["Glutes"]],
+    lunge: ["Step forward into a stable stance.", "Lower both knees, then push through the front heel.", "Don't slam the back knee or lean onto the toes.", ["Glutes"]],
+    "db-lunge": ["Hold bells at the sides, step with control.", "Lower straight down and keep the front shin quiet.", "Don't let the bells pull you forward.", ["Glutes"]],
+    "leg-ext": ["Seat so the pad sits above the ankles.", "Extend the knees and pause, then lower slowly.", "Don't swing the weight or lock out violently.", []],
+    "step-up": ["Use a knee-height box, whole front foot on top.", "Drive through the top heel and stand tall.", "Don't push off hard with the trailing foot.", ["Glutes"]],
+    "leg-curl": ["Pad just above the heels, hips down.", "Curl the heels toward the glutes, then lower slowly.", "Don't lift the hips to cheat the weight.", []],
+    nordic: ["Kneel with ankles anchored, body tall.", "Lower slowly toward the floor, then pull back if you can.", "Don't drop uncontrolled onto the hands.", ["Glutes"]],
+    "sl-rdl": ["Stand on one leg, soft knee, bell in the opposite hand.", "Hinge until the torso and free leg form a line.", "Don't rotate the hips open or round the back.", ["Glutes", "Back"]],
+    "hip-thrust": ["Upper back on a bench, bar over the hips.", "Drive through the heels until the hips are level.", "Don't over-arch the lower back at the top.", ["Hamstrings"]],
+    "glute-bridge": ["Lie on your back, feet flat, knees bent.", "Squeeze the glutes and lift the hips.", "Don't push through the toes or over-arch.", ["Hamstrings"]],
+    "db-hip-thrust": ["Back on a bench, bell on the hips.", "Drive up and pause with ribs down.", "Don't let the chin jut or the back over-arch.", ["Hamstrings"]],
+    "cable-kick": ["Ankle cuff on, slight forward lean.", "Kick back without rotating the hips.", "Don't swing the leg with momentum.", []],
+    "kb-swing": ["Hike the bell back, then snap the hips forward.", "The bell floats to about chest height from hip power.", "Don't squat the swing or lift with the arms.", ["Hamstrings", "Core"]],
+    "calf-raise": ["Balls of the feet on the platform, knees soft.", "Rise onto the toes, pause, then lower into a stretch.", "Don't bounce out of the bottom.", []],
+    "db-calf": ["Hold bells, stand tall, optional step edge.", "Press through the big toe and lower slowly.", "Don't rock the ankles out.", []],
+    "bw-calf": ["Stand tall, hold a wall if needed.", "Rise as high as you can, then lower fully.", "Don't bounce or roll onto the outer foot.", []],
+    plank: ["Elbows under shoulders, body in one line.", "Brace and breathe without letting the hips drop.", "Don't pike up or sag the lower back.", ["Shoulders"]],
+    "bw-curl": ["Hang or hold the top of a chin-up.", "Keep the elbows bent and shoulders packed.", "Don't swing or shrug into the hold.", ["Back"]],
+    "dead-bug": ["Lie on your back, arms up, knees over hips.", "Extend the opposite arm and leg while the back stays down.", "Don't let the ribs flare or the low back arch.", []],
+    "hanging-knee": ["Hang from a bar, shoulders packed.", "Curl the knees toward the chest without swinging.", "Don't kip or shrug into the hang.", []],
+    "cable-crunch": ["Kneel facing the stack, rope by the head.", "Crunch the ribs toward the pelvis.", "Don't pull with the arms or sit the hips back.", []],
+    "ab-wheel": ["Kneel, wheel under the shoulders, brace.", "Roll out only as far as the back stays flat.", "Don't let the hips sag as you reach.", ["Shoulders"]],
+    "side-plank": ["Elbow under the shoulder, hips stacked.", "Lift the hips and hold a straight line.", "Don't let the top hip roll back.", []],
+    pallof: ["Stand side-on to the cable, handle at the chest.", "Press straight out and resist the rotation.", "Don't let the torso twist toward the stack.", []],
+    "russian-twist": ["Sit tall, lean back slightly, feet light or down.", "Rotate the ribs side to side with control.", "Don't yank with the arms only.", []],
+    farmer: ["Pick up heavy bells, stand tall, ribs down.", "Walk short, quiet steps without leaning.", "Don't shrug or let the bells bang the legs.", ["Core", "Back"]],
+    burpee: ["Drop to a plank, chest to the floor if you can.", "Jump the feet in and stand or hop.", "Don't sag the hips on the push-up.", ["Chest", "Core"]],
+    mountain: ["Start in a strong plank.", "Drive the knees in one at a time without bouncing the hips.", "Don't pike the hips high.", ["Core"]],
+    "kb-clean": ["Bell between the feet, hinge, then zip it up.", "Catch in the rack with the elbow close.", "Don't swing the bell out and bang the wrist.", ["Back", "Shoulders"]],
+    thruster: ["Bells at the shoulders, squat down tall.", "Drive up and press overhead in one motion.", "Don't press before the hips finish standing.", ["Quads", "Shoulders"]],
+    "jump-squat": ["Feet shoulder width, brace.", "Squat, then jump and land softly.", "Don't land stiff-legged or cave the knees.", ["Quads"]],
+    walk: ["Stand tall and start at an easy pace.", "Keep a comfortable stride and relaxed shoulders.", "Don't hunch over a phone the whole time.", []],
+    run: ["Easy posture, short quiet steps.", "Land under the hips and breathe steadily.", "Don't overstride or tense the shoulders.", []],
+    bike: ["Seat height so the knee stays slightly bent at the bottom.", "Pedal smoothly and keep the hips quiet.", "Don't rock side to side.", []],
+    "row-erg": ["Strap in, shins vertical, arms long.", "Drive with the legs, then swing, then pull.", "Don't yank with the arms first.", ["Back", "Quads"]],
+    "jump-rope": ["Elbows close, wrists turning the rope.", "Small hops on the balls of the feet.", "Don't jump high or slap the feet.", ["Calves"]],
+  };
+
+  const LIBRARY = RAW.map((r) => {
+    const cue = CUES[r[0]] || [];
+    return {
+      id: r[0],
+      name: r[1],
+      muscle: r[2],
+      equipment: r[3],
+      swap: r[4],
+      kind: r[5],
+      setup: cue[0] || "",
+      cue: cue[1] || "",
+      avoid: cue[2] || "",
+      secondary: cue[3] || [],
+    };
+  });
 
   const BY_ID = {};
   LIBRARY.forEach((ex) => {
@@ -223,6 +321,10 @@
       equipment: ex.equipment || "bodyweight",
       swap: ex.swap || "custom-" + ex.id,
       kind: ex.kind || "compound",
+      setup: ex.setup || "Set up so the target muscle can move through a full, controlled range.",
+      cue: ex.cue || "Brace, move with control, and stop the set if form breaks.",
+      avoid: ex.avoid || "Don't chase reps by shortening the range or using momentum.",
+      secondary: ex.secondary || [],
       custom: true,
     }));
     return LIBRARY.concat(custom);
@@ -238,6 +340,21 @@
   function exerciseName(id, gym) {
     const ex = findExercise(id, gym);
     return (ex && ex.name) || id || "Exercise";
+  }
+
+  function formFor(id, gym) {
+    const ex = findExercise(id, gym) || {};
+    const cue = CUES[id];
+    return {
+      id: id,
+      name: ex.name || id || "Exercise",
+      muscle: ex.muscle || "Full body",
+      secondary: ex.secondary || (cue && cue[3]) || [],
+      equipment: ex.equipment || "",
+      setup: ex.setup || (cue && cue[0]) || "Set up so the target muscle can move through a full, controlled range.",
+      cue: ex.cue || (cue && cue[1]) || "Brace, move with control, and stop the set if form breaks.",
+      avoid: ex.avoid || (cue && cue[2]) || "Don't chase reps by shortening the range or using momentum.",
+    };
   }
 
   function equipmentOk(ex, equipment) {
@@ -593,10 +710,11 @@
     for (let i = 0; i < n; i++) {
       const src = last && last.block.sets && last.block.sets[i];
       const fallback = last && last.block.sets && last.block.sets.filter((s) => s.done).slice(-1)[0];
-      const use = src && (src.weight != null || src.reps != null) ? src : fallback;
+      const usable = (s) => s && ((Number(s.weight) || 0) > 0 || (Number(s.reps) || 0) > 0);
+      const use = usable(src) ? src : usable(fallback) ? fallback : null;
       sets.push({
-        weight: use && use.weight != null ? Number(use.weight) : "",
-        reps: use && use.reps != null ? Number(use.reps) : "",
+        weight: use && use.weight != null && use.weight !== "" ? Number(use.weight) : "",
+        reps: use && use.reps != null && use.reps !== "" ? Number(use.reps) : "",
         done: false,
       });
     }
@@ -609,6 +727,7 @@
       (w.exercises || []).forEach((block) => {
         const id = block.exerciseId;
         if (!id) return;
+        if (!completedSets(block).length) return;
         if (!prs[id]) prs[id] = { bestWeight: 0, bestE1rm: 0, bestVolume: 0, bestWeightDate: "", bestE1rmDate: "", bestVolumeDate: "" };
         const rec = prs[id];
         const vol = exerciseVolume(block);
@@ -968,6 +1087,8 @@
     allExercises: allExercises,
     findExercise: findExercise,
     exerciseName: exerciseName,
+    formFor: formFor,
+    CUES: CUES,
     equipmentOk: equipmentOk,
     libraryFiltered: libraryFiltered,
     swapsFor: swapsFor,
