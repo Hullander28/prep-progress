@@ -1,6 +1,6 @@
 # Prep & Progress
 
-An offline, phone-friendly web app (installable PWA) for meal-prep macros, a dated food journal, weight tracking, and small weekly goals.
+An offline, phone-friendly web app (installable PWA) for meal-prep macros, a dated food journal, gym training, weight tracking, and small weekly goals.
 
 Works well on a Samsung Galaxy phone in Chrome or Samsung Internet, including folding phones. Cover screens stay a single column. The inner screen (about 600px wide and up) puts Today next to meal ideas, the journal next to its calendar, and recipe cards in two columns. A log or recipe sheet sits beside the list. If the browser reports a hinge (`viewport-segment-*`), that gap is left clear. Folding only changes the layout, so what you typed stays put. There is no backend — everything stays on the device (localStorage).
 
@@ -25,8 +25,9 @@ Then open `http://<your-computer-ip>:8080` on the phone (same Wi‑Fi). In Chrom
 - **Favorites** — star a logged food, a recent item, or a meal prep, then log it in one tap from **Favorites & repeats**. That screen also copies yesterday (the whole day or one meal) onto the day you’re viewing, with Undo
 - **Barcode** — from Log a food, scan with the camera, take a photo, or type the number. A match from the built-in list or Open Food Facts opens with per-serving and per-100 g macros and an editable amount. If it isn’t found, enter the label yourself and the barcode is saved for next time
 - **Foods** — search USDA basics, fast-food restaurant items, and name-brand grocery products (with brand, serving size, and type badges); filter All / Restaurants / Grocery / Basic; optional online search and barcode lookup; add/import your own
-- **Weight** — weigh-ins, trend chart, 7-day average, progress to goal
-- **Plan** — weekly weight milestones at the pace you pick, habit checkoffs, and awards
+- **Gym** — goal-based weekly plans (cut, bulk, strength, recomp, athletic), live set logging with previous-session prefill, rest timer, plate calculator, exercise library and swaps, PRs / estimated 1RM, strength goals, optional tape measurements, and cardio. Body-weight numbers come from the Weight tab. An optional training-day macro bump can raise Today’s targets.
+- **Weight** — weigh-ins, trend chart, 7-day average, progress to goal, and optional tape measurements
+- **Plan** — weekly weight milestones at the pace you pick, habit checkoffs, gym sessions this week, and awards
 - **You** (profile icon) — targets, units, light/dark theme, JSON backup import/export, and an optional Google AI Studio key for meal ideas
 - **Meal ideas** — on Today, suggestions scaled to the macros you still have left (targets minus what is logged that day). Each idea shows the portion, ingredients with amounts, short steps, and macros, and logs in one tap. Built-in recipes work offline. New ideas can be generated with your own Gemini key (saved only in this browser)
 
@@ -82,7 +83,7 @@ The trophy in the header (and a section on **Plan**) opens streaks and badges. L
 
 The app works fully offline on your phone with no account. If you want a cloud backup, sign in with email from **You** (or the short prompt after setup). You’ll get a 6-digit code — that’s more reliable on iPhone than a sign-in link, which often opens Safari instead of the installed app.
 
-Setup for the hosted copy is in `supabase/SETUP.md` (SQL, Auth site URL, and the email template). Your journal, plan, and awards sync; the food databases stay on the device (online search results are cached locally, not synced).
+Setup for the hosted copy is in `supabase/SETUP.md` (SQL, Auth site URL, and the email template). Your journal, plan, gym log, and awards sync; the food databases stay on the device (online search results are cached locally, not synced).
 
 ## Color schemes
 
@@ -121,7 +122,10 @@ node tests/test_recents.js
 node tests/test_suggest.js
 node tests/test_favorites.js
 node tests/test_scaler.js
+node tests/test_gym.js
 python3 tests/test_surprise_ui.py
+python3 tests/test_gym_ui.py
+python3 tests/test_gym_qa.py
 python3 tests/test_barcode_scan.py
 python3 tests/run_e2e.py
 ```

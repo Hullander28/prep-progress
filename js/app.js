@@ -35,6 +35,7 @@
     barcode: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6v12M7 6v12M9 6v12M13 6v12M15 6v12M19 6v12M3 4h2M19 4h2M3 20h2M19 20h2"/></svg>',
     star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round"><path d="M12 3.6l2.5 5.2 5.7.8-4.1 4 1 5.7L12 16.6 6.9 19.3l1-5.7-4.1-4 5.7-.8L12 3.6z"/></svg>',
     starOn: '<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"><path d="M12 3.6l2.5 5.2 5.7.8-4.1 4 1 5.7L12 16.6 6.9 19.3l1-5.7-4.1-4 5.7-.8L12 3.6z"/></svg>',
+    gym: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9v6M18 9v6M4 10.5v3M20 10.5v3M6 12h12"/></svg>',
   };
 
   const TABS = [
@@ -42,6 +43,7 @@
     { id: "journal", label: "Journal", icon: "journal" },
     { id: "prep", label: "Prep", icon: "prep" },
     { id: "foods", label: "Foods", icon: "foods" },
+    { id: "gym", label: "Gym", icon: "gym" },
     { id: "weight", label: "Weight", icon: "weight" },
     { id: "plan", label: "Plan", icon: "plan" },
   ];
@@ -131,6 +133,12 @@
   let scalerPeople = 1;
   let scalerSavedId = "";
   let scalerShareText = "";
+  let gymView = "home";
+  let gymFocus = "";
+  let gymPickMode = null;
+  let gymDraft = { goal: "recomp", days: 4, equipment: "gym", q: "", muscle: "all", libEq: "all", plateTarget: "", bar: "" };
+  let gymUI = null;
+  let restLoop = 0;
 
   function defaultState() {
     return {
@@ -144,6 +152,7 @@
       achievements: { unlocked: {}, seen: {} },
       recentsHidden: {},
       favorites: [],
+      gym: window.PPGym ? window.PPGym.emptyGym() : null,
       // Day journal notes live on each logs[date] record (note, hunger, mood, felt).
     };
   }
@@ -183,6 +192,7 @@
         favorites: parsed.favorites || [],
         settings: Object.assign({ theme: "dark", palette: "midnight" }, parsed.settings || {}),
         achievements: Object.assign({ unlocked: {}, seen: {} }, parsed.achievements || {}),
+        gym: window.PPGym ? window.PPGym.migrateGym(parsed.gym) : parsed.gym || null,
       });
     } catch (err) {
       console.warn("Could not read saved data", err);
@@ -328,6 +338,76 @@
   function targets() {
     if (!state.profile) return null;
     return C.computeTargets(state.profile);
+  }
+  function dayTargets(iso) {
+    const t = targets();
+    if (!t) return t;
+    const G = window.PPGym;
+    const bump = G && state.gym ? G.trainingBumpFor(G.migrateGym(state.gym), iso) : null;
+    if (!bump) return t;
+    return Object.assign({}, t, {
+      calorieTarget: t.calorieTarget + (bump.kcal || 0),
+      proteinG: t.proteinG + (bump.protein || 0),
+      carbsG: t.carbsG + (bump.carbs || 0),
+      fatG: t.fatG + (bump.fat || 0),
+      trainingBump: bump,
+    });
+  }
+  function ensureGym() {
+    if (!window.PPGym) return null;
+    state.gym = window.PPGym.migrateGym(state.gym);
+    return state.gym;
+  }
+  function ensureGymUI() {
+    if (gymUI || !window.PPGymUI) return gymUI;
+    gymUI = window.PPGymUI.attach({
+      getState: () => state,
+      saveState: () => saveState(),
+      render: () => render(),
+      toast: (msg) => toast(msg),
+      esc: esc,
+      topbar: (title, sub, extra) => topbar(title, sub, extra),
+      targets: targets,
+      displayWeight: displayWeight,
+      toLb: toLb,
+      prettyDate: prettyDate,
+      icon: (name) => ICONS[name] || "",
+      setTab: (t) => {
+        tab = t;
+        lastTab = t;
+      },
+      getGymView: () => gymView,
+      setGymView: (v) => {
+        gymView = v || "home";
+      },
+      getGymFocus: () => gymFocus,
+      setGymFocus: (id) => {
+        gymFocus = id || "";
+      },
+      getGymDraft: () => gymDraft,
+      getGymPickMode: () => gymPickMode,
+      setGymPickMode: (m) => {
+        gymPickMode = m;
+      },
+      getSheet: () => sheet,
+      showSheet: (next) => showSheet(next),
+      dismissSheet: () => dismissSheet(),
+      startRestLoop: () => startRestLoop(),
+      stopRestLoop: () => stopRestLoop(),
+    });
+    return gymUI;
+  }
+  function stopRestLoop() {
+    if (!restLoop) return;
+    clearInterval(restLoop);
+    restLoop = 0;
+  }
+  function startRestLoop() {
+    if (restLoop) return;
+    restLoop = setInterval(() => {
+      const ui = ensureGymUI();
+      if (!ui || !ui.tickRest()) stopRestLoop();
+    }, 1000);
   }
 
   function emptyDay() {
@@ -887,6 +967,7 @@
 
   function render() {
     applyTheme();
+    document.documentElement.classList.toggle("gym-resting", !!(state.gym && state.gym.rest));
     const root = document.getElementById("app");
     if (!foodsReady && !state.profile) {
       root.innerHTML =
@@ -937,6 +1018,7 @@
           (toastUndo ? '<button type="button" class="toast-undo" data-act="toast-undo">Undo</button>' : "") +
           "</div>"
         : "") +
+      ((ensureGymUI() && state.gym && state.gym.rest) ? ensureGymUI().restBanner() : "") +
       confettiHtml;
     bindMain();
   }
@@ -968,6 +1050,11 @@
     if (tab === "journal") return renderJournal();
     if (tab === "prep") return renderPrep();
     if (tab === "foods") return renderFoods();
+    if (tab === "gym") {
+      ensureGym();
+      const ui = ensureGymUI();
+      return ui ? ui.render() : topbar("Gym", "Gym tools are unavailable.");
+    }
     if (tab === "weight") return renderWeight();
     if (tab === "plan") return renderPlan();
     if (tab === "awards") return renderAwards();
@@ -1007,7 +1094,8 @@
     render();
   }
   function topbar(title, sub, extra) {
-    const back = tab === "profile" || tab === "awards" || tab === "suggest" || tab === "surprise" || tab === "favorites" || tab === "scaler";
+    const gymSub = tab === "gym" && gymView && gymView !== "home";
+    const back = tab === "profile" || tab === "awards" || tab === "suggest" || tab === "surprise" || tab === "favorites" || tab === "scaler" || gymSub;
     const awardsBtn =
       tab === "awards" || tab === "profile" || tab === "suggest" || tab === "surprise" || tab === "favorites" || tab === "scaler"
         ? ""
@@ -1027,6 +1115,18 @@
           "</button>") +
       "</div></div>"
     );
+  }
+  function gymBack() {
+    if (gymView === "live") {
+      gymView = "home";
+      return;
+    }
+    if (gymView === "workout") {
+      gymView = "history";
+      return;
+    }
+    gymView = "home";
+    gymPickMode = null;
   }
 
   function datedTitle() {
@@ -1681,7 +1781,7 @@
 
   /* ---------- Today ---------- */
   function renderToday() {
-    const t = targets();
+    const t = dayTargets(dayISO);
     const tot = dayTotals(dayISO);
     const kcalPct = t && t.calorieTarget ? tot.kcal / t.calorieTarget : 0;
     const sub =
@@ -1708,6 +1808,11 @@
     html += "</div></div>";
     html += '<button class="linkish" data-act="goto-journal">Open food journal →</button>';
     html += "</div>";
+    if (t && t.trainingBump) {
+      html += '<p class="tiny muted" style="margin:8px 2px 0">Training-day targets include +' + t.trainingBump.kcal + " kcal.</p>";
+    }
+    const gymUiToday = ensureGymUI();
+    if (gymUiToday) html += gymUiToday.todayCard();
 
     const d = getDay(dayISO);
     MEALS.forEach((m) => {
@@ -1823,7 +1928,7 @@
   /* ---------- Journal ---------- */
   function renderJournal() {
     const iso = journalCursor;
-    const t = targets();
+    const t = dayTargets(iso);
     const tot = dayTotals(iso);
     const d = getDay(iso);
     const today = C.localISODate();
@@ -2607,6 +2712,25 @@
         });
       html += "</div>";
     }
+    html += renderWeightMeasures();
+    return html;
+  }
+  function renderWeightMeasures() {
+    const G = window.PPGym;
+    if (!G) return "";
+    const g = ensureGym();
+    const unit = unitLabel("h");
+    const list = ((g && g.measurements) || []).slice().sort((a, b) => b.date.localeCompare(a.date));
+    let html = '<div class="card" style="margin-top:14px"><div class="row"><h2 style="margin:0">Tape measurements</h2>';
+    html += '<button class="btn-text" data-act="goto-gym-measures">Log</button></div>';
+    html += '<p class="hint" style="margin-top:0">Optional waist, chest, arms, thighs, and hips in ' + unit + ". Scale weight stays above.</p>";
+    if (!list.length) html += '<p class="soft">No tape checks yet.</p>';
+    list.slice(0, 6).forEach((m) => {
+      html += '<div class="entry"><div><div class="name">' + prettyDate(m.date) + '</div><div class="meta">' +
+        G.MEASURE_FIELDS.map((f) => (m[f.id] != null && m[f.id] !== "" ? f.label + " " + m[f.id] : "")).filter(Boolean).join(" · ") +
+        "</div></div></div>";
+    });
+    html += "</div>";
     return html;
   }
   function weightChart(sorted) {
@@ -2695,6 +2819,7 @@
       ["Protein", snap.streaks.protein, "Days you hit your protein target."],
       ["Weigh-in", snap.streaks.weighIn, "Weeks with at least one weigh-in."],
       ["Prep", snap.streaks.prep, "Weeks you prepped or logged a recipe."],
+      ["Gym", snap.streaks.gym || { current: 0, best: 0 }, "Days with a logged workout."],
     ];
     rows.forEach((row) => {
       html += '<div class="streak"><div class="name">' + row[0] + '</div>';
@@ -2723,6 +2848,25 @@
     });
     html += "</div>";
     html += '<p class="disclaimer" style="margin-top:12px">Awards celebrate consistency and healthy habits. Extreme deficits or too-fast weight change do not unlock goal badges. This is encouragement, not a medical assessment.</p></div>';
+    return html;
+  }
+
+  function gymPlanTeaser() {
+    const G = window.PPGym;
+    if (!G) return "";
+    const g = ensureGym();
+    const iso = C.localISODate();
+    const planned = G.plannedDayFor(g.plan, iso);
+    const streak = G.gymStreak(g, iso);
+    const weekStart = window.PPAchievements ? window.PPAchievements.weekStartMonday(iso) : iso;
+    const sessions = G.weekSessions(g, weekStart);
+    let html = '<div class="card"><div class="row"><h2 style="margin:0">Gym this week</h2>';
+    html += '<button class="btn-text" data-act="goto-gym">Open Gym</button></div>';
+    html += '<p class="soft" style="margin-top:0">' + sessions + " session" + (sessions === 1 ? "" : "s") + " logged · streak " + streak.current + "</p>";
+    if (g.activeWorkout) html += '<p class="tiny muted">Workout in progress: ' + esc(g.activeWorkout.name) + "</p>";
+    else if (planned) html += '<p class="tiny muted">Today: ' + esc(planned.name) + "</p>";
+    else html += '<p class="tiny muted">' + (G.isTrainingDay(g, iso) ? "Training day" : "Rest day") + "</p>";
+    html += "</div>";
     return html;
   }
 
@@ -2762,6 +2906,7 @@
     }
 
     html += awardsTeaser();
+    html += gymPlanTeaser();
 
     if (drift && drift.kind !== "on") {
       html +=
@@ -2890,7 +3035,7 @@
 
     html += accountCard();
 
-    html += '<div class="card"><h2>Backup</h2><p class="hint" style="margin-top:0">Your journal, meals, weight, recipes, and profile travel together. A signed-in account is optional — JSON export still works offline.</p><div class="btn-row">';
+    html += '<div class="card"><h2>Backup</h2><p class="hint" style="margin-top:0">Your journal, meals, weight, gym log, recipes, and profile travel together. A signed-in account is optional — JSON export still works offline.</p><div class="btn-row">';
     html += '<button class="btn btn-outline" data-act="export-backup">Export JSON</button>';
     html += '<button class="btn btn-outline" data-act="export-journal-csv">Journal CSV</button></div>';
     html += '<label class="btn btn-ghost btn-block" style="margin-top:10px">Import backup JSON<input type="file" id="import-backup" accept="application/json,.json" hidden></label></div>';
@@ -3264,6 +3409,8 @@
     else if (s.type === "log-recipe") inner += sheetLogRecipe();
     else if (s.type === "suggest-detail") inner += sheetSuggestDetail();
     else if (s.type === "weigh-in") inner += sheetWeighIn();
+    else if (s.type === "gym-swap") inner += (ensureGymUI() ? ensureGymUI().renderSwapSheet() : "<h2>Swap</h2>");
+    else if (s.type === "gym-form") inner += (ensureGymUI() && ensureGymUI().renderFormSheet ? ensureGymUI().renderFormSheet() : "<h2>Form</h2>");
     else if (s.type === "sign-in") inner += sheetSignIn();
     else if (s.type === "sync-conflict") inner += sheetSyncConflict();
     else inner += "<h2>Hmm</h2><p>Something went missing.</p>";
@@ -3693,6 +3840,7 @@
         plan: state.plan,
         settings: state.settings,
         achievements: state.achievements,
+        gym: state.gym || (window.PPGym ? window.PPGym.emptyGym() : null),
       },
       null,
       2
@@ -3758,6 +3906,8 @@
     next.plan = obj.plan || null;
     next.settings = Object.assign({ theme: "dark", palette: "midnight" }, obj.settings || {});
     next.achievements = Object.assign({ unlocked: {}, seen: {} }, obj.achievements || {});
+    next.gym = window.PPGym ? window.PPGym.migrateGym(obj.gym) : obj.gym || null;
+    if (next.gym && window.PPGym) next.gym.prs = window.PPGym.computePrs(next.gym);
     state = next;
     saveState();
   }
@@ -3829,6 +3979,10 @@
         tab = b.getAttribute("data-tab");
         lastTab = tab;
         if (tab === "journal") journalCursor = dayISO;
+        if (tab === "gym") {
+          if (state.gym && state.gym.activeWorkout && gymView === "home") gymView = "live";
+          if (!(state.gym && state.gym.activeWorkout) && gymView === "live") gymView = "home";
+        }
         dismissSheet();
         render();
       });
@@ -3850,6 +4004,12 @@
         bindResults(box);
         foodsQ.focus();
         scheduleOnlineSearch(foodsQuery);
+      });
+    }
+    const sheetMeal = document.getElementById("s-meal");
+    if (sheetMeal) {
+      sheetMeal.addEventListener("change", () => {
+        if (sheet) sheet.meal = sheetMeal.value;
       });
     }
     const sheetQ = document.getElementById("sheet-q");
@@ -4030,6 +4190,9 @@
       });
     });
     /* Camera starts only when the user taps Start camera (needed on iOS). */
+    const ui = ensureGymUI();
+    if (ui) ui.bind();
+    if (state.gym && state.gym.rest) startRestLoop();
   }
   function bindResults(box) {
     if (!box) return;
@@ -4255,9 +4418,32 @@
   }
   function handleAct(act, el) {
     const today = C.localISODate();
+    const ui = ensureGymUI();
+    if (ui && ui.handle(act, el)) return;
     if (act === "goto-profile") return goProfile();
     if (act === "back-tab") {
+      if (tab === "gym" && gymView && gymView !== "home") {
+        gymBack();
+        render();
+        return;
+      }
       tab = lastTab || "today";
+      render();
+      return;
+    }
+    if (act === "goto-gym") {
+      tab = "gym";
+      lastTab = "gym";
+      gymView = "home";
+      dismissSheet();
+      render();
+      return;
+    }
+    if (act === "goto-gym-measures") {
+      tab = "gym";
+      lastTab = "gym";
+      gymView = "measures";
+      dismissSheet();
       render();
       return;
     }
@@ -5031,11 +5217,13 @@
         state.profile.height = C.round1(C.inToCm(state.profile.height));
         state.profile.goalWeight = C.round1(C.lbToKg(state.profile.goalWeight));
         state.weights = (state.weights || []).map((w) => Object.assign({}, w, { weight: C.round1(C.lbToKg(w.weight)) }));
+        if (window.PPGym) state.gym = window.PPGym.convertGymUnits(state.gym, true);
       } else {
         state.profile.weight = C.round1(C.kgToLb(state.profile.weight));
         state.profile.height = C.round1(C.cmToIn(state.profile.height));
         state.profile.goalWeight = C.round1(C.kgToLb(state.profile.goalWeight));
         state.weights = (state.weights || []).map((w) => Object.assign({}, w, { weight: C.round1(C.kgToLb(w.weight)) }));
+        if (window.PPGym) state.gym = window.PPGym.convertGymUnits(state.gym, false);
       }
       state.profile.units = next;
       saveState();
@@ -5319,10 +5507,22 @@
       }
     });
     window.addEventListener("focusout", () => setTimeout(syncKeyboardChrome, 50));
+    window.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape" && sheet) {
+        ev.preventDefault();
+        requestSheetBack();
+      }
+    });
     window.addEventListener("beforeinstallprompt", (e) => {
       e.preventDefault();
       deferredInstall = e;
     });
+    ensureGym();
+    if (state.gym && state.gym.plan) {
+      gymDraft.goal = state.gym.settings.lastGoal || gymDraft.goal;
+      gymDraft.days = state.gym.settings.lastDays || gymDraft.days;
+      gymDraft.equipment = state.gym.settings.lastEquipment || gymDraft.equipment;
+    }
     if (state.profile && !state.plan) {
       const t = targets();
       state.plan = buildPlan(C.localISODate(), t && t.weightLb);
@@ -5345,6 +5545,7 @@
             next.plan = data.plan || null;
             next.settings = Object.assign({ theme: "dark", palette: "midnight" }, data.settings || {});
             next.achievements = Object.assign({ unlocked: {}, seen: {} }, data.achievements || {});
+            next.gym = window.PPGym ? window.PPGym.migrateGym(data.gym) : data.gym || null;
             state = next;
             saveState({ skipSync: true });
             applyTheme();
@@ -5414,8 +5615,14 @@
     setTab: (t) => {
       tab = t;
       if (t === "journal") journalCursor = dayISO;
+      if (t === "gym") gymView = state.gym && state.gym.activeWorkout ? "live" : "home";
       render();
     },
+    setGymView: (v) => {
+      gymView = v || "home";
+      render();
+    },
+    dayTargets,
     setDay: (iso) => {
       dayISO = iso;
       journalCursor = iso;

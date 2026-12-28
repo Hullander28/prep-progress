@@ -223,6 +223,13 @@ def run_recents_checks(page, results, prefix, screenshot=False):
     page.wait_for_selector("#sheet-q")
     page.wait_for_selector("#sheet-results #recent-list .recent-row")
     page.select_option("#s-meal", "snack")
+    page.evaluate("""() => {
+      const meal = document.getElementById('s-meal');
+      if (meal) {
+        meal.value = 'snack';
+        meal.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    }""")
     page.locator("#sheet-results .recent-main").first.click()
     page.wait_for_selector(".toast .toast-undo")
     snack = page.evaluate("() => (window.PPApp.getState().logs[window.PPCalc.localISODate()].snack || []).map(e => e.name)")
@@ -559,7 +566,7 @@ def run_chromium(browser, url, results):
     page.wait_for_selector("#auth-code")
     results["signin_sheet"] = True
     results["signin_code_option"] = True
-    page.locator("[data-act='close-sheet']").first.click()
+    page.evaluate("""() => document.querySelector('.backdrop[data-act="close-sheet"]').click()""")
 
     # Metric + maintain (goal = current) should not crash
     edge = page.evaluate("""() => {
@@ -602,7 +609,7 @@ def run_webkit(p, url, results):
     context = browser.new_context(**device_opts)
     page = context.new_page()
     collect_errors(page, errors)
-    file_url = Path("/workspace/macro_app/index.html").resolve().as_uri()
+    file_url = (ROOT / "index.html").resolve().as_uri()
     page.goto(file_url, wait_until="load", timeout=20000)
     import json
     foods = json.loads((ROOT / "data" / "foods.json").read_text())

@@ -1,7 +1,7 @@
 {
   "name": "Prep & Progress",
   "short_name": "Prep+",
-  "description": "Track meal-prep macros, weight, and small weekly goals — offline on your phone.",
+  "description": "Track meal-prep macros, gym training, weight, and small weekly goals — offline on your phone.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

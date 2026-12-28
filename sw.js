@@ -1,5 +1,5 @@
 /* Prep & Progress service worker — cache-first app shell for offline use. */
-const VERSION = "pp-v13-2026-12-07-fold";
+const VERSION = "pp-v16-2026-12-28-gym-form";
 const ASSETS = [
   "./",
   "./index.html",
@@ -15,6 +15,8 @@ const ASSETS = [
   "./js/gemini-default.js",
   "./js/suggest.js",
   "./js/scaler.js",
+  "./js/gym.js",
+  "./js/gym-ui.js",
   "./js/app.js",
   "./manifest.webmanifest",
   "./data/foods.json",

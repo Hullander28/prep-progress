@@ -409,6 +409,7 @@
       plan: s.plan || null,
       settings: s.settings || {},
       achievements: s.achievements || { unlocked: {}, seen: {} },
+      gym: s.gym || null,
     };
   }
 
@@ -419,6 +420,7 @@
     if (s.recipes && s.recipes.length) return true;
     if (s.customFoods && s.customFoods.length) return true;
     if (s.logs && Object.keys(s.logs).length) return true;
+    if (s.gym && ((s.gym.workouts && s.gym.workouts.length) || s.gym.plan || (s.gym.strengthGoals && s.gym.strengthGoals.length))) return true;
     return false;
   }
 
