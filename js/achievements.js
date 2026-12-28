@@ -24,6 +24,11 @@
     { id: "goal_reached", name: "Goal reached", detail: "Arrive at your goal weight without an extreme pace.", cat: "goal", icon: "star" },
     { id: "level_5", name: "Level 5", detail: "Earn enough consistency XP to reach level 5.", cat: "level", icon: "badge" },
     { id: "level_10", name: "Level 10", detail: "Earn enough consistency XP to reach level 10.", cat: "level", icon: "badge" },
+    { id: "first_workout", name: "First session", detail: "Log your first workout.", cat: "gym", icon: "gym" },
+    { id: "workouts_10", name: "Ten sessions", detail: "Log 10 workouts.", cat: "gym", icon: "gym" },
+    { id: "gym_streak_7", name: "Training week", detail: "Log workouts 7 days in a row.", cat: "streak", icon: "flame" },
+    { id: "first_pr", name: "New best", detail: "Set a personal record on any lift.", cat: "gym", icon: "star" },
+    { id: "strength_goal", name: "Strength goal", detail: "Hit a strength goal you set.", cat: "gym", icon: "flag" },
   ];
 
   const ICONS = {
@@ -37,6 +42,7 @@
     path: '<path d="M5 17c2-5 4-7 7-7s5 2 7 7"/><circle cx="12" cy="8" r="2.2"/>',
     star: '<path d="M12 4l2.2 4.6L19 9.2l-3.5 3.3.9 5-4.4-2.4L7.6 17.5l.9-5L5 9.2l4.8-.6L12 4z"/>',
     badge: '<circle cx="12" cy="12" r="8"/><path d="M9 12.5l2 2 4-4"/>',
+    gym: '<path d="M6 9v6M18 9v6M4 10.5v3M20 10.5v3M6 12h12"/>',
   };
 
   function badgeSvg(icon, unlocked) {
@@ -239,6 +245,30 @@
     });
     const prep = weekStreak(prepWeeks, thisWeek);
 
+    const gym = (state && state.gym) || {};
+    const workoutDates = (gym.workouts || []).map((w) => w.date).filter(Boolean);
+    const gymSet = new Set(workoutDates);
+    const gymStreak = currentAndBestStreak(gymSet, today);
+    const workoutCount = (gym.workouts || []).length;
+    const firstWorkoutDate = firstDate(workoutDates);
+    const prs = gym.prs || {};
+    let prCount = Object.keys(prs).filter((id) => prs[id] && (prs[id].bestWeight || prs[id].bestE1rm)).length;
+    let firstPrDate = firstDate(Object.keys(prs).map((id) => prs[id] && (prs[id].bestWeightDate || prs[id].bestE1rmDate)));
+    if (!prCount) {
+      (gym.workouts || []).forEach((w) => {
+        (w.exercises || []).forEach((ex) => {
+          (ex.sets || []).forEach((s) => {
+            if (s && s.done && Number(s.weight) > 0) {
+              prCount = 1;
+              if (!firstPrDate) firstPrDate = w.date;
+            }
+          });
+        });
+      });
+    }
+    const goalsHit = (gym.strengthGoals || []).filter((g) => g.completedOn);
+    const firstGoalDate = firstDate(goalsHit.map((g) => g.completedOn));
+
     const recipes = (state.recipes || []).length;
     const firstRecipeDate = firstDate((state.recipes || []).map((r) => (r.createdOn || r.createdAt || "").slice(0, 10)));
 
@@ -290,6 +320,13 @@
       protein: protein,
       weighIn: weighIn,
       prep: prep,
+      gym: gymStreak,
+      workoutCount: workoutCount,
+      firstWorkoutDate: firstWorkoutDate,
+      prCount: prCount,
+      firstPrDate: firstPrDate,
+      goalsHit: goalsHit.length,
+      firstGoalDate: firstGoalDate,
       prepWeeks: prepWeeks.size,
       recipes: recipes,
       firstRecipeDate: firstRecipeDate,
@@ -356,6 +393,7 @@
     xp += (stats.weighIns || 0) * 10;
     xp += (stats.recipes || 0) * 20;
     xp += (stats.prepWeeks || 0) * 15;
+    xp += (stats.workoutCount || 0) * 12;
     xp += (bonusBadges || 0) * 25;
     return xp;
   }
@@ -405,6 +443,11 @@
     // level badges filled later
     add("level_5", level >= 5, Math.min(5, level), 5, null);
     add("level_10", level >= 10, Math.min(10, level), 10, null);
+    add("first_workout", (stats.workoutCount || 0) >= 1, Math.min(1, stats.workoutCount || 0), 1, stats.firstWorkoutDate);
+    add("workouts_10", (stats.workoutCount || 0) >= 10, Math.min(10, stats.workoutCount || 0), 10, stats.workoutCount >= 10 ? stats.firstWorkoutDate : null);
+    add("gym_streak_7", stats.gym && stats.gym.best >= 7, Math.min(7, (stats.gym && stats.gym.best) || 0), 7, null);
+    add("first_pr", (stats.prCount || 0) >= 1, Math.min(1, stats.prCount || 0), 1, stats.firstPrDate);
+    add("strength_goal", (stats.goalsHit || 0) >= 1, Math.min(1, stats.goalsHit || 0), 1, stats.firstGoalDate);
     return out;
   }
 
@@ -423,6 +466,7 @@
         protein: stats.protein,
         weighIn: stats.weighIn,
         prep: stats.prep,
+        gym: stats.gym,
       },
       badges: badges,
       xp: xp,
