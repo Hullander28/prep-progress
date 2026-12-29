@@ -88,11 +88,11 @@ const sample = {
   assert.strictEqual(D({ hasLocal: true, hasCloud: true, firstSyncDone: false }), "conflict");
   assert.strictEqual(
     D({ hasLocal: true, hasCloud: true, firstSyncDone: true, localAt: "2026-11-12T12:00:00Z", cloudAt: "2026-11-12T13:00:00Z" }),
-    "pull"
+    "merge"
   );
   assert.strictEqual(
     D({ hasLocal: true, hasCloud: true, firstSyncDone: true, localAt: "2026-11-12T14:00:00Z", cloudAt: "2026-11-12T13:00:00Z" }),
-    "push"
+    "merge"
   );
   assert.strictEqual(D({ hasLocal: true, hasCloud: true, firstSyncDone: false, choice: "local" }), "push");
   assert.strictEqual(D({ hasLocal: true, hasCloud: true, firstSyncDone: false, choice: "cloud" }), "pull");
@@ -326,6 +326,48 @@ async function testRestSync() {
   await ctx2.PPCloud.deleteAccount();
   assert.strictEqual(ctx2.PPCloud.isSignedIn(), false);
   assert.strictEqual(stored, null);
+}
+
+// Per-record merge keeps unique rows from both copies
+{
+  const { ctx } = load();
+  const local = {
+    profile: { age: 35 },
+    logs: { "2026-12-28": { breakfast: [{ id: "e1", name: "Eggs", loggedAt: "2026-12-28T08:00:00Z" }], lunch: [], dinner: [], snack: [] } },
+    weights: [{ date: "2026-12-28", weight: 212, updatedAt: "2026-12-28T07:00:00Z" }],
+    recipes: [],
+    customFoods: [],
+    gym: { workouts: [{ id: "w1", date: "2026-12-28", endedAt: "2026-12-28T18:00:00Z" }], matSessions: [{ id: "m1", date: "2026-12-28", updatedAt: "2026-12-28T20:00:00Z" }] },
+  };
+  const cloud = {
+    profile: { age: 35 },
+    logs: { "2026-12-28": { breakfast: [{ id: "e2", name: "Toast", loggedAt: "2026-12-28T08:05:00Z" }], lunch: [], dinner: [], snack: [] } },
+    weights: [{ date: "2026-12-27", weight: 213, updatedAt: "2026-12-27T07:00:00Z" }],
+    recipes: [{ id: "r1", name: "Chili" }],
+    customFoods: [],
+    gym: { workouts: [{ id: "w2", date: "2026-12-27" }], matSessions: [] },
+  };
+  const merged = ctx.PPCloud.mergeStates(local, cloud);
+  const ids = merged.logs["2026-12-28"].breakfast.map((e) => e.id).sort();
+  assert.deepStrictEqual(ids, ["e1", "e2"]);
+  assert.strictEqual(merged.weights.length, 2);
+  assert.ok(merged.gym.workouts.some((w) => w.id === "w1"));
+  assert.ok(merged.gym.workouts.some((w) => w.id === "w2"));
+  assert.ok(merged.gym.matSessions.some((s) => s.id === "m1"));
+  assert.ok(merged.recipes.some((r) => r.id === "r1"));
+}
+
+// Password helpers reject bad input without hitting the network
+{
+  const { ctx } = load(async () => ({ ok: false, status: 500, text: async () => "{}" }));
+  ctx.PPConfig.SUPABASE_URL = "https://example.supabase.co";
+  ctx.PPConfig.SUPABASE_ANON_KEY = "anon-test-key";
+  ctx.PPCloud.signInPassword("not-an-email", "password123").then(
+    () => {
+      throw new Error("should fail");
+    },
+    (err) => assert.ok(/valid email/i.test(err.message))
+  );
 }
 
 // Schema checks

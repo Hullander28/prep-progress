@@ -189,6 +189,45 @@
     return sess;
   }
 
+  function validEmail(email) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || "").trim().toLowerCase());
+  }
+
+  async function signUpPassword(email, password) {
+    const addr = String(email || "").trim().toLowerCase();
+    const pass = String(password || "");
+    if (!validEmail(addr)) throw new Error("Please enter a valid email address.");
+    if (pass.length < 8) throw new Error("Use a password of at least 8 characters.");
+    const json = await request("/auth/v1/signup", {
+      method: "POST",
+      auth: false,
+      body: { email: addr, password: pass },
+    });
+    const sess = sessionFromAuth(json) || sessionFromAuth(json && json.session);
+    if (sess) {
+      if (!sess.user && json.user) sess.user = json.user;
+      setSession(sess);
+      return sess;
+    }
+    return { pending: true, email: addr };
+  }
+
+  async function signInPassword(email, password) {
+    const addr = String(email || "").trim().toLowerCase();
+    const pass = String(password || "");
+    if (!validEmail(addr)) throw new Error("Please enter a valid email address.");
+    if (!pass) throw new Error("Enter your password.");
+    const json = await request("/auth/v1/token?grant_type=password", {
+      method: "POST",
+      auth: false,
+      body: { email: addr, password: pass },
+    });
+    const sess = sessionFromAuth(json);
+    if (!sess) throw new Error("Sign-in did not return a session.");
+    setSession(sess);
+    return sess;
+  }
+
   async function sendOtp(email) {
     const c = cfg();
     const addr = String(email || "").trim().toLowerCase();
@@ -410,6 +449,7 @@
       settings: s.settings || {},
       achievements: s.achievements || { unlocked: {}, seen: {} },
       gym: s.gym || null,
+      tombstones: s.tombstones || {},
     };
   }
 
@@ -420,8 +460,130 @@
     if (s.recipes && s.recipes.length) return true;
     if (s.customFoods && s.customFoods.length) return true;
     if (s.logs && Object.keys(s.logs).length) return true;
-    if (s.gym && ((s.gym.workouts && s.gym.workouts.length) || s.gym.plan || (s.gym.strengthGoals && s.gym.strengthGoals.length))) return true;
+    if (s.gym && ((s.gym.workouts && s.gym.workouts.length) || s.gym.plan || (s.gym.strengthGoals && s.gym.strengthGoals.length) || (s.gym.matSessions && s.gym.matSessions.length))) return true;
     return false;
+  }
+
+  function stampOf(rec, fallback) {
+    if (!rec) return fallback || "";
+    return rec.updatedAt || rec.loggedAt || rec.endedAt || rec.startedAt || rec.date || fallback || "";
+  }
+
+  function newer(a, b) {
+    const ta = Date.parse(stampOf(a)) || 0;
+    const tb = Date.parse(stampOf(b)) || 0;
+    if (tb > ta) return b;
+    return a;
+  }
+
+  function mergeById(localList, cloudList, tomb, idKey) {
+    const key = idKey || "id";
+    const map = {};
+    (cloudList || []).forEach((row) => {
+      if (row && row[key] != null) map[row[key]] = row;
+    });
+    (localList || []).forEach((row) => {
+      if (!row || row[key] == null) return;
+      map[row[key]] = map[row[key]] ? newer(row, map[row[key]]) : row;
+    });
+    const dead = tomb || {};
+    return Object.keys(map)
+      .map((id) => map[id])
+      .filter((row) => {
+        const gone = dead[row[key]];
+        if (!gone) return true;
+        return (Date.parse(stampOf(row)) || 0) > (Date.parse(gone) || 0);
+      });
+  }
+
+  function mergeLogs(localLogs, cloudLogs, tomb) {
+    const out = {};
+    const days = {};
+    Object.keys(cloudLogs || {}).forEach((d) => {
+      days[d] = true;
+    });
+    Object.keys(localLogs || {}).forEach((d) => {
+      days[d] = true;
+    });
+    Object.keys(days).forEach((iso) => {
+      const L = (localLogs && localLogs[iso]) || {};
+      const C = (cloudLogs && cloudLogs[iso]) || {};
+      const day = {
+        breakfast: mergeById(L.breakfast, C.breakfast, tomb && tomb.entries),
+        lunch: mergeById(L.lunch, C.lunch, tomb && tomb.entries),
+        dinner: mergeById(L.dinner, C.dinner, tomb && tomb.entries),
+        snack: mergeById(L.snack, C.snack, tomb && tomb.entries),
+        note: L.note || C.note || "",
+        hunger: L.hunger || C.hunger || "",
+        mood: L.mood || C.mood || "",
+        felt: L.felt || C.felt || "",
+      };
+      const lAt = Date.parse(L.updatedAt || "") || 0;
+      const cAt = Date.parse(C.updatedAt || "") || 0;
+      if (cAt > lAt) {
+        day.note = C.note || day.note;
+        day.hunger = C.hunger || day.hunger;
+        day.mood = C.mood || day.mood;
+        day.felt = C.felt || day.felt;
+      } else if (lAt >= cAt) {
+        day.note = L.note || day.note;
+        day.hunger = L.hunger || day.hunger;
+        day.mood = L.mood || day.mood;
+        day.felt = L.felt || day.felt;
+      }
+      out[iso] = day;
+    });
+    return out;
+  }
+
+  function mergeGym(localGym, cloudGym, tomb) {
+    const L = localGym || {};
+    const C = cloudGym || {};
+    const t = tomb || {};
+    return {
+      settings: Object.assign({}, C.settings || {}, L.settings || {}),
+      plan: newer(L.plan || {}, C.plan || {}).days ? newer(L.plan, C.plan) : L.plan || C.plan || null,
+      workouts: mergeById(L.workouts, C.workouts, t.workouts),
+      activeWorkout: L.activeWorkout || C.activeWorkout || null,
+      strengthGoals: mergeById(L.strengthGoals, C.strengthGoals, t.goals),
+      exerciseNotes: Object.assign({}, C.exerciseNotes || {}, L.exerciseNotes || {}),
+      measurements: mergeById(L.measurements, C.measurements, t.measurements, "date"),
+      cardio: mergeById(L.cardio, C.cardio, t.cardio),
+      customExercises: mergeById(L.customExercises, C.customExercises, t.customExercises),
+      rest: L.rest || null,
+      prs: Object.assign({}, C.prs || {}, L.prs || {}),
+      matSessions: mergeById(L.matSessions, C.matSessions, t.matSessions),
+      bjj: Object.assign({}, C.bjj || {}, L.bjj || {}),
+    };
+  }
+
+  function mergeStates(local, cloud) {
+    const L = packState(local);
+    const C = packState(cloud);
+    const tomb = Object.assign({}, C.tombstones || {}, L.tombstones || {});
+    Object.keys(C.tombstones || {}).forEach((kind) => {
+      tomb[kind] = Object.assign({}, (C.tombstones || {})[kind] || {}, (L.tombstones || {})[kind] || {});
+    });
+    const localAt = Date.parse((local && local._syncedAt) || "") || 0;
+    const cloudAt = Date.parse((cloud && cloud._syncedAt) || "") || 0;
+    const preferLocal = localAt >= cloudAt;
+    return packState({
+      profile: preferLocal ? L.profile || C.profile : C.profile || L.profile,
+      logs: mergeLogs(L.logs, C.logs, tomb),
+      weights: mergeById(L.weights, C.weights, tomb.weights, "date"),
+      recipes: mergeById(L.recipes, C.recipes, tomb.recipes),
+      customFoods: mergeById(L.customFoods, C.customFoods, tomb.customFoods),
+      recentsHidden: Object.assign({}, C.recentsHidden || {}, L.recentsHidden || {}),
+      favorites: mergeById(L.favorites, C.favorites, tomb.favorites),
+      plan: preferLocal ? L.plan || C.plan : C.plan || L.plan,
+      settings: Object.assign({}, preferLocal ? C.settings : L.settings, preferLocal ? L.settings : C.settings),
+      achievements: {
+        unlocked: Object.assign({}, (C.achievements && C.achievements.unlocked) || {}, (L.achievements && L.achievements.unlocked) || {}),
+        seen: Object.assign({}, (C.achievements && C.achievements.seen) || {}, (L.achievements && L.achievements.seen) || {}),
+      },
+      gym: mergeGym(L.gym, C.gym, tomb),
+      tombstones: tomb,
+    });
   }
 
   function localTimestamp(state, meta) {
@@ -445,10 +607,7 @@
     if (localYes && !cloudYes) return "push";
     if (!localYes && cloudYes) return "pull";
     if (!o.firstSyncDone) return "conflict";
-    const l = o.localAt ? Date.parse(o.localAt) : 0;
-    const c = o.cloudAt ? Date.parse(o.cloudAt) : 0;
-    if (c && l && c > l) return "pull";
-    return "push";
+    return "merge";
   }
 
   async function fetchCloud() {
@@ -520,6 +679,14 @@
           cloudAt: cloud.updated_at,
         });
         return { action: "conflict", cloud: cloud };
+      }
+      if (action === "merge") {
+        const merged = mergeStates(state, cloud.data);
+        applyCloudData(merged);
+        await pushCloud(hooks.getState() || merged);
+        setStatus("saved", "Saved");
+        pendingPush = false;
+        return { action: "merge" };
       }
       if (action === "pull") {
         applyCloudData(cloud.data);
@@ -630,12 +797,16 @@
     getStatus: getStatus,
     labelForStatus: labelForStatus,
     sendOtp: sendOtp,
+    signUpPassword: signUpPassword,
+    signInPassword: signInPassword,
     verifyOtp: verifyOtp,
     signOut: signOut,
     deleteAccount: deleteAccount,
     packState: packState,
     hasMeaningfulLocal: hasMeaningfulLocal,
     decideMerge: decideMerge,
+    mergeStates: mergeStates,
+    mergeById: mergeById,
     parseAuthCallback: parseAuthCallback,
     consumeAuthCallback: consumeAuthCallback,
     notifyLocalChange: notifyLocalChange,
