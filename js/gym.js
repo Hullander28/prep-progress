@@ -551,6 +551,8 @@
       matSessions: [],
       bjj: { matDays: [1, 3, 5], programId: "", weekIndex: 0, partnerName: "Partner", partnerScale: 1, selfScale: 1 },
       coach: root.PPCoach && root.PPCoach.defaultCoach ? root.PPCoach.defaultCoach() : null,
+      health: root.PPHealth && root.PPHealth.defaultHealth ? root.PPHealth.defaultHealth() : null,
+      habits: root.PPHabits && root.PPHabits.defaultHabits ? root.PPHabits.defaultHabits() : null,
     };
   }
 
@@ -575,6 +577,8 @@
     g.matSessions = Array.isArray(g.matSessions) ? g.matSessions : [];
     g.bjj = root.PPBjj && root.PPBjj.migrateBjj ? root.PPBjj.migrateBjj(g.bjj) : Object.assign({ matDays: [1, 3, 5], programId: "", weekIndex: 0, partnerName: "Partner", partnerScale: 1, selfScale: 1 }, g.bjj || {});
     g.coach = root.PPCoach && root.PPCoach.migrateCoach ? root.PPCoach.migrateCoach(g.coach) : g.coach || null;
+    g.health = root.PPHealth && root.PPHealth.migrateHealth ? root.PPHealth.migrateHealth(g.health) : g.health || null;
+    g.habits = root.PPHabits && root.PPHabits.migrateHabits ? root.PPHabits.migrateHabits(g.habits) : g.habits || null;
     return g;
   }
 

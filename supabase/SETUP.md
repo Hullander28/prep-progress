@@ -72,6 +72,12 @@ In the **SQL Editor**, run `supabase/schema.sql`. That creates:
 
 Confirm in **Authentication → Policies** / the Table Editor that RLS is on.
 
+If you already ran an older `schema.sql`, run the file again. It is written so existing tables stay in place and the new partner tables, policies, and private `progress-photos` storage bucket are added.
+
+Partner rows live in `partner_invites` and `partner_links`. A signed-in user can create an invite, accept someone else’s unexpired code, and read or update only a link they belong to. Food, weight, and photos are not copied into a partner snapshot unless that user turns those shares on.
+
+Progress photos stay on the device by default. Cloud upload is a separate opt-in and writes only under `progress-photos/<user id>/…`. The bucket is private.
+
 ## 6. Ship the app
 
 After the URL and anon key are in `js/config.js`:

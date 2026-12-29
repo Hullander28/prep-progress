@@ -1,0 +1,17 @@
+const assert = require("assert");
+const path = require("path");
+const fs = require("fs");
+const vm = require("vm");
+const root = path.resolve(__dirname, "..");
+const ctx = { console, module: { exports: {} }, exports: {} };
+ctx.globalThis = ctx;
+ctx.window = ctx;
+vm.runInNewContext(fs.readFileSync(path.join(root, "js/progress.js"), "utf8"), ctx);
+const P = ctx.PPProgress;
+const meta = P.migrateMeta([{ id: "a", date: "2026-12-01", pose: "front" }, { id: "b", date: "2026-12-20", pose: "side" }, null]);
+assert.strictEqual(meta.length, 2);
+const pair = P.comparePair(meta, "a", "b");
+assert.strictEqual(pair.a.id, "a");
+assert.strictEqual(pair.b.pose, "side");
+assert.ok(P.MAX_EDGE <= 1280);
+console.log("test_progress.js ok");

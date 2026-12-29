@@ -28,6 +28,7 @@ Then open `http://<your-computer-ip>:8080` on the phone (same Wi‑Fi). In Chrom
 - **Gym** — goal-based weekly plans (cut, bulk, strength, recomp, athletic), optional sport or interest focus (hunting, football, golf, Jiu-Jitsu, and more), suggested single sessions you can start or save, live set logging with warm-up ramps, supersets, and previous-session prefill, rest timer, screen wake lock, weekly muscle volume, post-workout summary, strength trend charts, plate calculator, exercise library and swaps, PRs / estimated 1RM, strength goals, optional tape measurements, and cardio. Body-weight numbers come from the Weight tab. An optional training-day macro bump can raise Today’s targets.
 - **Voice & photo** — mic and photo buttons on Today and Journal. Voice uses on-device speech when the browser (or the native wrapper) can hear you, then a local parser with an editable confirm step. Photos of meals, nutrition labels, or whiteboards use your Gemini key and are marked as estimates.
 - **BJJ** — multi-week strength blocks that schedule around your mat days, partner drills with separate loads, and mat-session logging that counts toward weekly training load.
+- **Health, meals, photos, partners, and habits** — phone-app Health sync, 1–7 day meal plans, private progress photos, opt-in training partners, and water/sleep/supplement reminders.
 - **Coach** — a personal coach that learns your goal, days, session length, equipment, injuries, and mat schedule, then builds a periodized routine you can accept or tweak. Today shows the session, a rest or mat day, a shifted or short catch-up if you missed work, and a Quick 20-min option. After workouts and each week it adjusts loads, flags a deload, and can suggest calorie or protein changes you accept yourself. Works offline with rules; a Gemini key only adds a friendlier write-up.
 - **Weight** — weigh-ins, trend chart, 7-day average, progress to goal, and optional tape measurements
 - **Plan** — weekly weight milestones at the pace you pick, habit checkoffs, gym sessions this week, and awards
@@ -131,9 +132,15 @@ node tests/test_photo.js
 node tests/test_rest_notify.js
 node tests/test_bjj.js
 node tests/test_coach.js
+node tests/test_health.js
+node tests/test_mealplan.js
+node tests/test_habits.js
+node tests/test_partners.js
+node tests/test_progress.js
 python3 tests/test_surprise_ui.py
 python3 tests/test_gym_ui.py
 python3 tests/test_coach_ui.py
+python3 tests/test_wellness_ui.py
 python3 tests/test_gym_qa.py
 python3 tests/test_barcode_scan.py
 python3 tests/run_e2e.py

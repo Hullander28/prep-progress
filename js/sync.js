@@ -449,6 +449,10 @@
       settings: s.settings || {},
       achievements: s.achievements || { unlocked: {}, seen: {} },
       gym: s.gym || null,
+      mealPlan: s.mealPlan || null,
+      mealShop: s.mealShop || [],
+      partners: s.partners || null,
+      progressMeta: s.progressMeta || [],
       tombstones: s.tombstones || {},
     };
   }
@@ -583,6 +587,10 @@
         seen: Object.assign({}, (C.achievements && C.achievements.seen) || {}, (L.achievements && L.achievements.seen) || {}),
       },
       gym: mergeGym(L.gym, C.gym, tomb),
+      mealPlan: preferLocal ? L.mealPlan || C.mealPlan : C.mealPlan || L.mealPlan,
+      mealShop: preferLocal ? L.mealShop || C.mealShop : C.mealShop || L.mealShop,
+      partners: preferLocal ? L.partners || C.partners : C.partners || L.partners,
+      progressMeta: preferLocal ? L.progressMeta || C.progressMeta : C.progressMeta || L.progressMeta,
       tombstones: tomb,
     });
   }

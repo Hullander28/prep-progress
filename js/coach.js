@@ -833,6 +833,7 @@
       return pick;
     }
     if (planned) {
+      const ready = root.PPHealth && root.PPHealth.readiness ? root.PPHealth.readiness({ health: g.health, habits: g.habits, gym: g, today: iso }) : null;
       pick.kind = mat ? "lift-mat" : "session";
       pick.title = planned.name;
       pick.why = mat
@@ -841,6 +842,13 @@
       pick.day = planned;
       pick.quick = shortenDay(planned, 20);
       pick.canStart = true;
+      if (ready && ready.easeOff) {
+        pick.kind = "ease";
+        pick.title = "Easier day";
+        pick.why = ready.why;
+        pick.day = shortenDay(planned, 20);
+        pick.quick = pick.day;
+      }
       return pick;
     }
     if (missed.length >= 2) {

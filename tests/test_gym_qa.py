@@ -354,6 +354,10 @@ def check_sw():
         "./js/coach.js",
         "./js/gym-ui.js",
         "./js/coach-ui.js",
+        "./js/health.js",
+        "./js/habits.js",
+        "./js/mealplan.js",
+        "./js/wellness-ui.js",
         "./js/voice.js",
         "./js/photo.js",
         "./js/native.js",
@@ -365,7 +369,7 @@ def check_sw():
     ]
     missing = [n for n in needed if n not in SW]
     assert not missing, missing
-    assert "pp-v20-" in SW
+    assert "pp-v21-" in SW
 
 
 def main():

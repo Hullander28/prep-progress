@@ -1940,3 +1940,6 @@ html.gym-resting .gym-rest-banner {
   .gym-side { margin-top: 0; }
   .shell[data-tab="gym"] .gym-hero { margin-bottom: 16px; }
 }
+.wellness-card .btn-row { margin-top: 8px; }
+.photo-compare { min-height: 180px; border-radius: 16px; background: var(--card-2); margin-top: 8px; }
+.habit { display: flex; align-items: center; gap: 10px; min-height: 44px; }

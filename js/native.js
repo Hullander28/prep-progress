@@ -31,6 +31,14 @@
     return plugin("SpeechRecognition");
   }
 
+  function healthPlugin() {
+    return plugin("Health") || plugin("CapacitorHealth");
+  }
+
+  function healthAvailable() {
+    return !!healthPlugin();
+  }
+
   function webSpeechCtor() {
     return root.SpeechRecognition || root.webkitSpeechRecognition || null;
   }
@@ -184,6 +192,52 @@
     }
   }
 
+  async function requestHealth(readTypes, writeTypes) {
+    const hp = healthPlugin();
+    if (!hp || !hp.requestAuthorization) return { ok: false, reason: "unavailable" };
+    if (hp.isAvailable) {
+      try {
+        const avail = await hp.isAvailable();
+        if (avail && avail.available === false) return { ok: false, reason: "health-connect-missing" };
+      } catch (err) {}
+    }
+    await hp.requestAuthorization({
+      read: readTypes || ["weight", "steps", "sleep", "restingHeartRate", "workouts"],
+      write: writeTypes || [],
+    });
+    return { ok: true };
+  }
+
+  async function readHealthSamples(dataType, startDate, endDate) {
+    const hp = healthPlugin();
+    if (!hp || !hp.readSamples) return [];
+    const res = await hp.readSamples({ dataType: dataType, startDate: startDate, endDate: endDate, limit: 200 });
+    return (res && res.samples) || [];
+  }
+
+  async function readHealthWorkouts(startDate, endDate) {
+    const hp = healthPlugin();
+    if (!hp || !hp.queryWorkouts) return [];
+    const res = await hp.queryWorkouts({ startDate: startDate, endDate: endDate });
+    return (res && (res.workouts || res.samples)) || [];
+  }
+
+  async function writeHealthSample(sample) {
+    const hp = healthPlugin();
+    if (!hp || !hp.saveSample) return { ok: false };
+    await hp.saveSample(sample);
+    return { ok: true };
+  }
+
+  async function writeHealthWorkout(workout) {
+    const hp = healthPlugin();
+    if (hp && hp.saveWorkout) {
+      await hp.saveWorkout(workout);
+      return { ok: true, via: "workout" };
+    }
+    return { ok: false, reason: "workout-write-unavailable" };
+  }
+
   const api = {
     isNative: isNative,
     plugin: plugin,
@@ -197,6 +251,13 @@
     requestSpeechPermission: requestSpeechPermission,
     startSpeech: startSpeech,
     stopSpeech: stopSpeech,
+    healthPlugin: healthPlugin,
+    healthAvailable: healthAvailable,
+    requestHealth: requestHealth,
+    readHealthSamples: readHealthSamples,
+    readHealthWorkouts: readHealthWorkouts,
+    writeHealthSample: writeHealthSample,
+    writeHealthWorkout: writeHealthWorkout,
   };
 
   if (typeof module !== "undefined" && module.exports) module.exports = api;

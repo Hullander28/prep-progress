@@ -155,6 +155,10 @@
       recentsHidden: {},
       favorites: [],
       gym: window.PPGym ? window.PPGym.emptyGym() : null,
+      mealPlan: null,
+      mealShop: [],
+      partners: window.PPPartners ? window.PPPartners.defaultPartners() : null,
+      progressMeta: [],
       tombstones: {},
       // Day journal notes live on each logs[date] record (note, hunger, mood, felt).
     };
@@ -196,6 +200,10 @@
         settings: Object.assign({ theme: "dark", palette: "midnight" }, parsed.settings || {}),
         achievements: Object.assign({ unlocked: {}, seen: {} }, parsed.achievements || {}),
         gym: window.PPGym ? window.PPGym.migrateGym(parsed.gym) : parsed.gym || null,
+        mealPlan: parsed.mealPlan || null,
+        mealShop: parsed.mealShop || [],
+        partners: window.PPPartners ? window.PPPartners.migratePartners(parsed.partners) : parsed.partners || null,
+        progressMeta: window.PPProgress ? window.PPProgress.migrateMeta(parsed.progressMeta) : parsed.progressMeta || [],
         tombstones: parsed.tombstones || {},
       });
     } catch (err) {
@@ -361,6 +369,27 @@
     if (!window.PPGym) return null;
     state.gym = window.PPGym.migrateGym(state.gym);
     return state.gym;
+  }
+  let wellnessUI = null;
+  function ensureWellness() {
+    if (wellnessUI || !window.PPWellnessUI) return wellnessUI;
+    wellnessUI = window.PPWellnessUI.attach({
+      getState: () => state,
+      saveState: () => saveState(),
+      render: () => render(),
+      toast: (msg) => toast(msg),
+      esc: esc,
+      topbar: (title, sub) => topbar(title, sub),
+      setTab: (t) => {
+        if (tab !== t) lastTab = tab;
+        tab = t;
+      },
+      dayTargets: dayTargets,
+      addEntry: addEntry,
+      builtinRecipes: () => builtinRecipes,
+      recentFoods: recentFoods,
+    });
+    return wellnessUI;
   }
   function ensureGymUI() {
     if (gymUI || !window.PPGymUI) return gymUI;
@@ -1072,6 +1101,12 @@
     }
     if (tab === "weight") return renderWeight();
     if (tab === "plan") return renderPlan();
+    const well = ensureWellness();
+    if (well && tab === "health") return well.renderHealth();
+    if (well && tab === "meals") return well.renderMeals();
+    if (well && tab === "photos") return well.renderPhotos();
+    if (well && tab === "partners") return well.renderPartners();
+    if (well && tab === "habits") return well.renderHabits();
     if (tab === "awards") return renderAwards();
     if (tab === "suggest") return renderSuggest();
     if (tab === "surprise") return renderSurprise();
@@ -1110,9 +1145,10 @@
   }
   function topbar(title, sub, extra) {
     const gymSub = tab === "gym" && gymView && gymView !== "home";
-    const back = tab === "profile" || tab === "awards" || tab === "suggest" || tab === "surprise" || tab === "favorites" || tab === "scaler" || gymSub;
+    const wellSub = tab === "health" || tab === "meals" || tab === "photos" || tab === "partners" || tab === "habits";
+    const back = tab === "profile" || tab === "awards" || tab === "suggest" || tab === "surprise" || tab === "favorites" || tab === "scaler" || gymSub || wellSub;
     const awardsBtn =
-      tab === "awards" || tab === "profile" || tab === "suggest" || tab === "surprise" || tab === "favorites" || tab === "scaler"
+      tab === "awards" || tab === "profile" || tab === "suggest" || tab === "surprise" || tab === "favorites" || tab === "scaler" || wellSub
         ? ""
         : '<button class="icon-btn" data-act="goto-awards" aria-label="Awards and streaks">' + ICONS.trophy + "</button>";
     return (
@@ -1845,6 +1881,8 @@
     }
     const gymUiToday = ensureGymUI();
     if (gymUiToday) html += gymUiToday.todayCard();
+    const wellToday = ensureWellness();
+    if (wellToday) html += wellToday.todayCards();
 
     const d = getDay(dayISO);
     MEALS.forEach((m) => {
@@ -3034,6 +3072,8 @@
     }
 
     html += aiSettingsCard();
+    const wellLinks = ensureWellness();
+    if (wellLinks) html += wellLinks.linksCard();
 
     const pal = currentPalette();
     html += '<div class="card"><h2>Appearance</h2>';
@@ -3983,6 +4023,10 @@
         settings: state.settings,
         achievements: state.achievements,
         gym: state.gym || (window.PPGym ? window.PPGym.emptyGym() : null),
+        mealPlan: state.mealPlan || null,
+        mealShop: state.mealShop || [],
+        partners: state.partners || null,
+        progressMeta: state.settings && state.settings.includePhotosInBackup ? state.progressMeta || [] : [],
         tombstones: state.tombstones || {},
       },
       null,
@@ -4050,6 +4094,10 @@
     next.settings = Object.assign({ theme: "dark", palette: "midnight" }, obj.settings || {});
     next.achievements = Object.assign({ unlocked: {}, seen: {} }, obj.achievements || {});
     next.gym = window.PPGym ? window.PPGym.migrateGym(obj.gym) : obj.gym || null;
+    next.mealPlan = obj.mealPlan || null;
+    next.mealShop = obj.mealShop || [];
+    next.partners = window.PPPartners ? window.PPPartners.migratePartners(obj.partners) : obj.partners || null;
+    next.progressMeta = window.PPProgress ? window.PPProgress.migrateMeta(obj.progressMeta) : obj.progressMeta || [];
     next.tombstones = obj.tombstones || {};
     if (next.gym && window.PPGym) next.gym.prs = window.PPGym.computePrs(next.gym);
     state = next;
@@ -4345,6 +4393,8 @@
     /* Camera starts only when the user taps Start camera (needed on iOS). */
     const ui = ensureGymUI();
     if (ui) ui.bind();
+    const wellBind = ensureWellness();
+    if (wellBind) wellBind.bind();
     if (state.gym && state.gym.rest) startRestLoop();
   }
   function bindResults(box) {
@@ -4884,6 +4934,8 @@
     const today = C.localISODate();
     const ui = ensureGymUI();
     if (ui && ui.handle(act, el)) return;
+    const well = ensureWellness();
+    if (well && well.handle(act, el)) return;
     if (act === "goto-profile") return goProfile();
     if (act === "back-tab") {
       if (tab === "gym" && gymView && gymView !== "home") {
@@ -6052,6 +6104,10 @@
             next.settings = Object.assign({ theme: "dark", palette: "midnight" }, data.settings || {});
             next.achievements = Object.assign({ unlocked: {}, seen: {} }, data.achievements || {});
             next.gym = window.PPGym ? window.PPGym.migrateGym(data.gym) : data.gym || null;
+            next.mealPlan = data.mealPlan || null;
+            next.mealShop = data.mealShop || [];
+            next.partners = window.PPPartners ? window.PPPartners.migratePartners(data.partners) : data.partners || null;
+            next.progressMeta = window.PPProgress ? window.PPProgress.migrateMeta(data.progressMeta) : data.progressMeta || [];
             next.tombstones = data.tombstones || {};
             state = next;
             saveState({ skipSync: true });

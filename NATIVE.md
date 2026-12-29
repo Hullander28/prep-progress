@@ -12,6 +12,7 @@ Use the Capacitor **7** line. Do not install Capacitor 8/9 plugin majors into a 
 | --- | --- | --- | --- |
 | Rest-timer alerts | `@capacitor/local-notifications` | `7.0.7` (`npm i @capacitor/local-notifications@7`) | `LocalNotifications` |
 | Voice entry | `@capacitor-community/speech-recognition` | `7.0.1` (`npm i @capacitor-community/speech-recognition@7.0.1`) | `SpeechRecognition` |
+| Health sync | `@capgo/capacitor-health` | `7.2.15` (`npm i @capgo/capacitor-health@7.2.15`) | `Health` |
 
 Photo entry uses `<input type="file" accept="image/*" capture>`, which works in the WebView and on iOS without a camera plugin. Barcode scanning is unchanged.
 
@@ -27,6 +28,45 @@ npx cap sync
 ```
 
 Confirm `native-bridge.js` still registers plugins on `window.Capacitor.Plugins`.
+
+## Health sync (Apple HealthKit and Android Health Connect)
+
+The web/PWA cannot read Samsung Health or Apple Health. The phone app uses `@capgo/capacitor-health@7.2.15`, which matches Capacitor 7 and talks to HealthKit on iOS and Health Connect on Android. Do not install the v8 or v9 plugin line into the Capacitor 7 wrapper.
+
+```bash
+npm i @capgo/capacitor-health@7.2.15
+npx cap sync
+```
+
+The web app looks for `window.Capacitor.Plugins.Health` and calls `isAvailable`, `requestAuthorization`, `readSamples`, `queryWorkouts`, and `saveSample`. Writing a finished workout uses `saveWorkout` only if that method exists on the installed plugin; otherwise the workout stays in Prep & Progress and the optional write toggle does nothing harmful.
+
+### iOS HealthKit
+
+In Xcode, enable the **HealthKit** capability (and HealthKit Background Delivery only if the wrapper later wants background reads). Add:
+
+```xml
+<key>NSHealthShareUsageDescription</key>
+<string>Prep &amp; Progress reads weigh-ins, steps, sleep, resting heart rate, and workouts so the coach can ease training after poor sleep or hard sessions.</string>
+<key>NSHealthUpdateUsageDescription</key>
+<string>Prep &amp; Progress can write a completed workout or weigh-in back to Apple Health when you turn that on.</string>
+```
+
+### Android Health Connect
+
+Health Connect needs min SDK 26. The plugin manifest already declares the read/write permissions for steps, heart rate, resting heart rate, weight, and sleep. Also add history access if you want more than about 30 days:
+
+```xml
+<uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY" />
+<uses-permission android:name="android.permission.health.READ_WEIGHT" />
+<uses-permission android:name="android.permission.health.READ_STEPS" />
+<uses-permission android:name="android.permission.health.READ_SLEEP" />
+<uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />
+<uses-permission android:name="android.permission.health.READ_EXERCISE" />
+<uses-permission android:name="android.permission.health.WRITE_WEIGHT" />
+<uses-permission android:name="android.permission.health.WRITE_EXERCISE" />
+```
+
+Add an intent filter so Health Connect can show the rationale, and a privacy policy. Copy a short policy into `android/app/src/main/assets/public/privacypolicy.html`, or set `health_connect_privacy_policy_url` in `strings.xml`. On Android 13 and below, the user may need the Health Connect app from the Play Store. Samsung Health data reaches the app through Health Connect after the user allows Samsung Health to sync into Health Connect.
 
 ## iOS `Info.plist`
 
@@ -74,6 +114,7 @@ On Android 13+, request notification permission the first time a rest timer star
 
 - `LocalNotifications.requestPermissions` / `checkPermissions` / `schedule` / `cancel`
 - `SpeechRecognition.requestPermissions` / `start` / `stop`
+- `Health.isAvailable` / `requestAuthorization` / `readSamples` / `queryWorkouts` / `saveSample`
 
 Rest notification id is `71001`. Skip, ±15s, pause, finish, and discard cancel or reschedule that id.
 

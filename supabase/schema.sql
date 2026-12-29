@@ -83,3 +83,61 @@ $$;
 revoke all on function public.delete_own_account() from public;
 revoke all on function public.delete_own_account() from anon;
 grant execute on function public.delete_own_account() to authenticated;
+
+-- Training partners, opt-in sharing, challenges, and scheduled sessions.
+create table if not exists public.partner_invites (
+  code text primary key,
+  from_user uuid not null references auth.users (id) on delete cascade,
+  created_at timestamptz not null default timezone('utc', now()),
+  expires_at timestamptz not null
+);
+
+create table if not exists public.partner_links (
+  id uuid primary key default gen_random_uuid(),
+  user_a uuid not null references auth.users (id) on delete cascade,
+  user_b uuid not null references auth.users (id) on delete cascade,
+  share_a jsonb not null default '{}'::jsonb,
+  share_b jsonb not null default '{}'::jsonb,
+  snapshot_a jsonb not null default '{}'::jsonb,
+  snapshot_b jsonb not null default '{}'::jsonb,
+  challenge jsonb,
+  session jsonb,
+  updated_at timestamptz not null default timezone('utc', now()),
+  unique (user_a, user_b)
+);
+
+alter table public.partner_invites enable row level security;
+alter table public.partner_links enable row level security;
+
+drop policy if exists "partner_invites_insert_own" on public.partner_invites;
+create policy "partner_invites_insert_own" on public.partner_invites
+  for insert to authenticated with check (auth.uid() = from_user);
+
+drop policy if exists "partner_invites_select_code" on public.partner_invites;
+create policy "partner_invites_select_code" on public.partner_invites
+  for select to authenticated using (expires_at > timezone('utc', now()));
+
+drop policy if exists "partner_links_select_member" on public.partner_links;
+create policy "partner_links_select_member" on public.partner_links
+  for select to authenticated using (auth.uid() = user_a or auth.uid() = user_b);
+
+drop policy if exists "partner_links_insert_member" on public.partner_links;
+create policy "partner_links_insert_member" on public.partner_links
+  for insert to authenticated with check (auth.uid() = user_a or auth.uid() = user_b);
+
+drop policy if exists "partner_links_update_member" on public.partner_links;
+create policy "partner_links_update_member" on public.partner_links
+  for update to authenticated
+  using (auth.uid() = user_a or auth.uid() = user_b)
+  with check (auth.uid() = user_a or auth.uid() = user_b);
+
+-- Private progress photos. Off unless the user opts in from the app.
+insert into storage.buckets (id, name, public)
+values ('progress-photos', 'progress-photos', false)
+on conflict (id) do nothing;
+
+drop policy if exists "progress_photos_own" on storage.objects;
+create policy "progress_photos_own" on storage.objects
+  for all to authenticated
+  using (bucket_id = 'progress-photos' and (storage.foldername(name))[1] = auth.uid()::text)
+  with check (bucket_id = 'progress-photos' and (storage.foldername(name))[1] = auth.uid()::text);
