@@ -111,8 +111,8 @@ def seed(page, theme, palette):
 def run_flow(page, label):
     tab_ok(page, label)
     page.evaluate("() => window.PPApp.setTab('gym')")
-    page.wait_for_selector("text=Body weight")
     page.wait_for_selector(".gym-hero")
+    page.locator("details.more-block summary", has_text="Tools and history").click()
     page.locator(".gym-lib-row .gym-info, [data-act='gym-view'][data-view='library']").first.click()
     if page.locator("#gym-lib-q").count():
         page.locator(".gym-info").first.click()
@@ -258,8 +258,9 @@ def run_flow(page, label):
     assert page.locator(".gym-set-w").first.input_value()
     page.once("dialog", lambda d: d.accept())
     page.locator("[data-act='gym-discard']").click()
-    page.wait_for_selector("text=Weekly plan")
+    page.wait_for_selector(".gym-hero")
 
+    page.locator("details.more-block summary", has_text="Tools and history").click()
     page.locator("button.btn-outline", has_text="Workout history").click()
     page.locator("[data-act='gym-open-workout']").first.click()
     page.locator(".gym-hist-w").first.fill("145")
@@ -340,10 +341,12 @@ def run_flow(page, label):
     assert gym and gym.get("workouts") == [], gym
 
     page.evaluate("() => window.PPApp.setTab('weight')")
+    page.locator("details.more-block summary").click()
     page.wait_for_selector("text=Tape measurements")
     page.evaluate("() => window.PPApp.setTab('awards')")
     page.wait_for_selector("text=Gym")
     page.evaluate("() => window.PPApp.setTab('plan')")
+    page.locator("details.more-block summary").click()
     page.wait_for_selector("text=Gym this week")
 
 
@@ -371,7 +374,7 @@ def check_sw():
     ]
     missing = [n for n in needed if n not in SW]
     assert not missing, missing
-    assert "pp-v22-" in SW
+    assert "pp-v23-" in SW
 
 
 def main():
@@ -419,7 +422,7 @@ def main():
                     seed(page, theme, pal)
                     tab_ok(page, f"{name}-{theme}")
                     page.evaluate("() => window.PPApp.setTab('gym')")
-                    page.wait_for_selector("text=Body weight")
+                    page.wait_for_selector(".gym-hero")
                     page.wait_for_selector("text=This week")
                     page.locator("[data-act='gym-view'][data-view='suggested']").first.click()
                     page.wait_for_selector("text=Suggested")

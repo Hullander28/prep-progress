@@ -244,6 +244,41 @@ const pre = Coach.prefillSettings({
   gym: Object.assign(G.emptyGym(), { settings: Object.assign(G.defaultSettings(), { lastGoal: "strength", lastDays: 4, lastSport: "bjj" }), bjj: { matDays: [1, 3, 5] } }),
 });
 assert.strictEqual(pre.primaryGoal, "strength");
-assert.deepStrictEqual(pre.matDays, [1, 3, 5]);
+assert.strictEqual(pre.matDays.join(","), "1,3,5");
+
+const kept = Coach.migrateCoach({
+  setupComplete: true,
+  settings: { weekdays: [1, 3, 5], matDays: [2, 4], sport: "bjj", primaryGoal: "strength" },
+  routine: routine,
+});
+assert.strictEqual(kept.setupComplete, true);
+assert.strictEqual(kept.settings.weekdays.join(","), "1,3,5");
+assert.strictEqual(kept.routine.id, routine.id);
+assert.strictEqual(Coach.restDaysOf(kept.settings).join(","), "0,6");
+assert.strictEqual(Coach.dayKind(kept.settings, 1), "gym");
+assert.strictEqual(Coach.dayKind(kept.settings, 2), "mat");
+
+const seededGym = G.emptyGym();
+seededGym.workouts = [{
+  id: "w-hist",
+  date: "2026-12-20",
+  exercises: [{ exerciseId: "bench", sets: [{ weight: 155, reps: 5, done: true }] }],
+}];
+const fromHist = Coach.seedWeight(seededGym, "bench", 8, profile, "intermediate", "us");
+assert.strictEqual(fromHist, 155);
+
+const bjjGym = Coach.applyRoutine(G.emptyGym(), Coach.generateRoutine({
+  settings: { primaryGoal: "athletic", sport: "bjj", daysPerWeek: 3, weekdays: [1, 3, 5], matDays: [2, 4], sessionMin: 45, equipment: "gym", experience: "intermediate" },
+  gym: G.emptyGym(),
+  profile: profile,
+  today: "2026-12-28",
+}), "2026-12-28");
+bjjGym.coach.settings.sport = "bjj";
+const suggestions = Coach.suggestImprovements({ gym: bjjGym, profile: profile, today: "2026-12-29" });
+assert.ok(suggestions.length >= 1, "expected local suggestions");
+assert.ok(suggestions[0].reason && suggestions[0].title);
+const accepted = Coach.acceptSuggestion(bjjGym, suggestions[0], profile, "2026-12-29");
+assert.ok(accepted.plan && accepted.plan.days.length);
+assert.ok(accepted.coach.dismissedSuggestions.indexOf(suggestions[0].id) >= 0);
 
 console.log("test_coach.js ok", { goals: Coach.GOALS.length, block: routine.blockWeeks });

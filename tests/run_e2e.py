@@ -470,6 +470,7 @@ def run_chromium(browser, url, results):
     plan_label = page.evaluate("() => document.querySelector('.intensity-badge').textContent")
     results["plan_intensity"] = plan_label
     assert "Gentle" in plan_label, plan_label
+    page.locator("details.more-block summary").click()
     assert page.locator("text=Awards").first.is_visible()
 
     # Profile time-frame chips and a too-fast date

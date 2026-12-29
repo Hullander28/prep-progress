@@ -38,6 +38,11 @@
 
     const STEPS = ["goals", "experience", "days", "mats", "length", "equipment", "injuries", "event"];
 
+    function goCoach(view) {
+      host.setTab("coach");
+      if (host.setCoachView) host.setCoachView(view || "home");
+    }
+
     function chip(act, attrs, on, label) {
       return '<button type="button" class="chip' + (on ? " on" : "") + '" data-act="' + act + '" ' + attrs + ">" + label + "</button>";
     }
@@ -71,17 +76,21 @@
         [2, 3, 4, 5, 6].forEach((n) => {
           html += chip("coach-days", 'data-v="' + n + '"', Number(d.daysPerWeek) === n, String(n));
         });
-        html += "</div><h2>Which days</h2><div class=\"chip-wrap\">";
-        Coach.WEEKDAYS.forEach((lab, i) => {
-          html += chip("coach-weekday", 'data-d="' + i + '"', (d.weekdays || []).indexOf(i) >= 0, lab);
-        });
-        html += '</div><p class="hint">Pick ' + d.daysPerWeek + " lifting days. Mat days can sit beside them.</p>";
+        html += "</div><h2>Gym, mat, and rest days</h2>";
+        html += weekPicker(d);
+        html += '<p class="hint">Tap Gym or Mat on each weekday. Days with neither stay rest days. A day can be both.</p>';
       } else if (key === "mats") {
-        html += "<h2>BJJ or mat days</h2><p class=\"hint\" style=\"margin-top:0\">Leave blank if you don’t roll.</p><div class=\"chip-wrap\">";
+        html += "<h2>Sport or interest</h2><p class=\"hint\" style=\"margin-top:0\">Optional. Brazilian jiu-jitsu is a common pick.</p><div class=\"chip-wrap\">";
+        html += chip("coach-sport", 'data-v=""', !d.sport, "General");
+        (G.SPORTS || []).forEach((sport) => {
+          html += chip("coach-sport", 'data-v="' + sport.id + '"', d.sport === sport.id, esc(sport.label));
+        });
+        html += "</div><h2>BJJ or mat days</h2><p class=\"hint\" style=\"margin-top:0\">Leave blank if you don’t roll.</p><div class=\"chip-wrap\">";
         Coach.WEEKDAYS.forEach((lab, i) => {
           html += chip("coach-mat", 'data-d="' + i + '"', (d.matDays || []).indexOf(i) >= 0, lab);
         });
         html += "</div>";
+        html += weekPicker(d);
       } else if (key === "length") {
         html += "<h2>Session length</h2><div class=\"chip-wrap\">";
         Coach.SESSION_LENGTHS.forEach((s) => {
@@ -111,6 +120,21 @@
       if (step > 0) html += '<button class="btn btn-ghost" data-act="coach-step" data-d="-1">Back</button>';
       if (step < STEPS.length - 1) html += '<button class="btn btn-primary" data-act="coach-step" data-d="1">Next</button>';
       else html += '<button class="btn btn-primary" data-act="coach-generate">Build my routine</button>';
+      html += "</div>";
+      return html;
+    }
+
+    function weekPicker(settings) {
+      const d = settings || {};
+      let html = '<div class="coach-week-pick">';
+      Coach.WEEKDAYS.forEach((lab, i) => {
+        const kind = Coach.dayKind(d, i);
+        html += '<div class="coach-day-pick"><div class="lbl">' + lab + '</div><div class="coach-day-kinds">';
+        html += '<button type="button" class="chip' + (kind === "gym" || kind === "both" ? " on" : "") + '" data-act="coach-day-kind" data-d="' + i + '" data-k="gym">Gym</button>';
+        html += '<button type="button" class="chip' + (kind === "mat" || kind === "both" ? " on" : "") + '" data-act="coach-day-kind" data-d="' + i + '" data-k="mat">Mat</button>';
+        html += '<button type="button" class="chip' + (kind === "rest" ? " on" : "") + '" data-act="coach-day-kind" data-d="' + i + '" data-k="rest">Rest</button>';
+        html += "</div></div>";
+      });
       html += "</div>";
       return html;
     }
@@ -191,7 +215,7 @@
         html += nutritionCard(g.coach.pendingNutrition || summary.nutrition);
       }
       html += '<button class="btn btn-primary btn-block" data-act="coach-apply-week">Apply next week</button>';
-      html += '<button class="btn btn-ghost btn-block" data-act="gym-view" data-view="coach">Back to coach</button>';
+      html += '<button class="btn btn-ghost btn-block" data-act="coach-home">Back to coach</button>';
       return html;
     }
 
@@ -223,26 +247,22 @@
       const iso = C.localISODate();
       if (!g.coach.setupComplete) {
         return (
-          '<div class="card gym-today-card coach-today-card"><div class="row"><h2 style="margin:0">Coach</h2><span class="pill">New</span></div>' +
-          '<p class="soft" style="margin:8px 0">Tell the coach your goal, days, and mat schedule. It will build the routine for you.</p>' +
-          '<button class="btn btn-primary btn-block" data-act="coach-open-setup">Set up coach</button></div>'
+          '<div class="card gym-today-card coach-today-card compact-card"><div class="row"><h2 style="margin:0">Training</h2><span class="pill">Coach</span></div>' +
+          '<p class="soft" style="margin:8px 0">Set a goal and mat days, then start today’s session from Coach.</p>' +
+          '<button class="btn btn-primary btn-block" data-act="goto-coach">Open Coach</button></div>'
         );
       }
       const pick = Coach.todayPick(g, iso);
-      let html = '<div class="card gym-today-card coach-today-card">';
-      html += '<div class="row"><h2 style="margin:0">Coach · today</h2><span class="pill' + (pick.kind === "rest" ? " muted-pill" : "") + '">' + esc(pick.title) + "</span></div>";
-      html += todayBits(pick);
+      let html = '<div class="card gym-today-card coach-today-card compact-card">';
+      html += '<div class="row"><h2 style="margin:0">Training</h2><span class="pill' + (pick.kind === "rest" ? " muted-pill" : "") + '">' + esc(pick.title) + "</span></div>";
+      html += '<p class="soft" style="margin:8px 0">' + esc(pick.why) + "</p>";
       if (g.activeWorkout) {
         html += '<button class="btn btn-primary btn-block" data-act="gym-resume">Resume workout</button>';
       } else if (pick.canStart) {
-        html += '<button class="btn btn-primary btn-block" data-act="coach-start-today">Start today’s workout</button>';
-        if (pick.quick) html += '<button class="btn btn-ghost btn-block" data-act="coach-start-quick">Quick 20-min</button>';
-      } else if (pick.kind === "done") {
-        html += '<button class="btn btn-ghost btn-block" data-act="goto-gym">Open Gym</button>';
+        html += '<button class="btn btn-primary btn-block" data-act="coach-start-today">Start</button>';
       } else {
-        html += '<button class="btn btn-ghost btn-block" data-act="coach-start-mobility">Optional mobility</button>';
+        html += '<button class="btn btn-ghost btn-block" data-act="goto-coach">Open Coach</button>';
       }
-      if (g.coach.pendingNutrition) html += '<button class="btn-text" data-act="gym-view" data-view="coach-checkin">Review nutrition suggestion</button>';
       html += "</div>";
       return html;
     }
@@ -250,29 +270,25 @@
     function homeCard() {
       const g = gym();
       const iso = C.localISODate();
-      let html = '<div class="card coach-home-card"><div class="row"><h2 style="margin:0">Coach</h2>';
-      html += '<button class="btn-text" data-act="gym-view" data-view="' + (g.coach.setupComplete ? "coach" : "coach-setup") + '">' + (g.coach.setupComplete ? "Open" : "Set up") + "</button></div>";
+      let html = '<div class="card coach-home-card compact-card"><div class="row"><h2 style="margin:0">Coach</h2>';
+      html += '<button class="btn-text" data-act="goto-coach">' + (g.coach.setupComplete ? "Open" : "Set up") + "</button></div>";
       if (!g.coach.setupComplete) {
-        html += '<p class="soft">A personal coach that builds your routine from your goals, mat days, and equipment.</p>';
-        html += '<button class="btn btn-primary btn-block" data-act="coach-open-setup">Start coach setup</button>';
+        html += '<p class="soft" style="margin:6px 0 0">Today’s session, weekly routine, and check-in live on the Coach tab.</p>';
         html += "</div>";
         return html;
       }
       const pick = Coach.todayPick(g, iso);
-      html += "<p class=\"soft\" style=\"margin-top:0\">Today: <strong>" + esc(pick.title) + "</strong></p>";
-      html += todayBits(pick);
-      if (g.activeWorkout) html += '<button class="btn btn-primary btn-block" data-act="gym-resume">Resume workout</button>';
-      else if (pick.canStart) {
-        html += '<button class="btn btn-primary btn-block" data-act="coach-start-today">Start today’s workout</button>';
-        if (pick.quick) html += '<button class="btn btn-ghost btn-block" data-act="coach-start-quick">Quick 20-min</button>';
-      }
-      if (Coach.needsCheckIn(g, iso) || (g.coach.weeklySummary && g.coach.lastCheckInWeek !== Coach.weekStartISO(iso))) {
-        html += '<button class="btn btn-outline btn-block" data-act="coach-open-checkin">Weekly check-in</button>';
-      } else {
-        html += '<button class="btn btn-outline btn-block" data-act="coach-open-checkin">Weekly check-in</button>';
-      }
+      html += "<p class=\"soft\" style=\"margin:6px 0 0\">Today: <strong>" + esc(pick.title) + "</strong></p>";
       html += "</div>";
       return html;
+    }
+
+    function setupSummary(g) {
+      const s = g.coach.settings || {};
+      const goal = (Coach.GOALS.find((x) => x.id === s.primaryGoal) || {}).label || "Training";
+      const sport = (G.sportById && G.sportById(s.sport) && G.sportById(s.sport).label) || (s.sport === "bjj" ? "Jiu-Jitsu (BJJ)" : s.sport || "General");
+      const mats = (s.matDays || []).map((d) => Coach.WEEKDAYS[d]).join(", ") || "none";
+      return goal + " · " + sport + " · mat days " + mats;
     }
 
     function renderHome() {
@@ -280,22 +296,76 @@
       if (!g.coach.setupComplete) return renderSetup();
       if (g.coach.pendingRoutine) return renderReview();
       const routine = g.coach.routine;
-      let html = top("Coach", "Your routine, today’s pick, and weekly check-in.");
-      html += homeCard();
+      const iso = C.localISODate();
+      const pick = Coach.todayPick(g, iso);
+      let html = top("Coach", "Today’s session, then the week.");
+      html += '<div class="card coach-hero coach-today-card">';
+      html += '<div class="gym-hero-kicker">' + (pick.kind === "rest" || pick.kind === "mat" ? esc(pick.title) : "Today") + "</div>";
+      html += "<h2>" + esc(pick.title) + "</h2>";
+      html += '<p class="soft">' + esc(pick.why) + "</p>";
+      if (pick.day && pick.day.exercises) {
+        html += '<p class="tiny muted">' + pick.day.exercises.length + " exercises";
+        if (pick.day.durationMin) html += " · ~" + pick.day.durationMin + " min";
+        html += "</p>";
+        pick.day.exercises.forEach((ex) => {
+          html += '<p class="soft coach-ex-line">' + exerciseLine(ex) + "</p>";
+        });
+      }
+      if (g.activeWorkout) {
+        html += '<button class="btn btn-primary btn-block" data-act="gym-resume">Resume workout</button>';
+      } else if (pick.canStart) {
+        html += '<button class="btn btn-primary btn-block" data-act="coach-start-today">Start</button>';
+        if (pick.quick && pick.kind !== "ease") html += '<button class="btn-text" data-act="coach-start-quick">Short on time? Quick 20-min</button>';
+      } else if (pick.kind === "rest" || pick.kind === "mat") {
+        html += '<button class="btn btn-ghost btn-block" data-act="coach-start-mobility">Optional mobility</button>';
+      } else {
+        html += '<button class="btn btn-ghost btn-block" data-act="goto-gym">Open Gym</button>';
+      }
+      html += "</div>";
       if (routine) {
-        html += '<div class="card"><h2>This week</h2>' + weekOverview(routine, routine.currentWeek) + '<p class="soft">' + esc(g.coach.geminiNote || routine.why) + "</p>";
-        html += '<button class="btn btn-ghost btn-block" data-act="gym-view" data-view="coach-review">Review or tweak routine</button></div>';
+        html += '<div class="card"><h2>This week</h2>' + weekOverview(routine, routine.currentWeek);
+        html += weekPicker(g.coach.settings);
+        html += '<p class="soft">' + esc(g.coach.geminiNote || routine.why) + "</p>";
+        const week = (routine.weeks || [])[(routine.currentWeek || 1) - 1] || routine.weeks[0];
+        (week.days || []).forEach((day, di) => {
+          html += '<details class="more-block"><summary>' + esc(Coach.WEEKDAY_FULL[day.weekday] + " · " + day.name) + "</summary>";
+          (day.exercises || []).forEach((ex, ei) => {
+            html += '<div class="gym-plan-day"><div><div class="name">' + exerciseLine(ex) + "</div></div>";
+            html += '<button class="btn btn-ghost" data-act="coach-swap" data-day="' + di + '" data-ex="' + ei + '">Swap</button></div>';
+          });
+          html += '<button class="btn btn-ghost btn-block" data-act="coach-regen-day" data-day="' + di + '">Regenerate this day</button>';
+          html += "</details>";
+        });
+        html += '<button class="btn btn-ghost btn-block" data-act="coach-generate">Regenerate week</button>';
+        html += '<button class="btn btn-ghost btn-block" data-act="coach-review">Review or tweak routine</button></div>';
+      }
+      const suggestions = Coach.suggestImprovements({ gym: g, profile: profile(), today: iso });
+      if (suggestions.length) {
+        html += '<div class="card"><h2>Suggestions</h2>';
+        suggestions.forEach((sug) => {
+          html += '<div class="coach-suggest"><strong>' + esc(sug.title) + "</strong>";
+          html += '<p class="soft">' + esc(sug.reason) + "</p>";
+          html += '<button class="btn btn-primary btn-block" data-act="coach-accept-suggest" data-id="' + esc(sug.id) + '">Accept</button></div>';
+        });
+        html += "</div>";
       }
       if (g.coach.pendingNutrition) html += nutritionCard(g.coach.pendingNutrition);
+      if (Coach.needsCheckIn(g, iso) || (g.coach.weeklySummary && g.coach.lastCheckInWeek !== Coach.weekStartISO(iso))) {
+        html += '<button class="btn btn-outline btn-block" data-act="coach-open-checkin">Weekly check-in</button>';
+      }
+      html += '<details class="more-block"><summary>Setup and check-in</summary>';
+      html += '<p class="soft">' + esc(setupSummary(g)) + "</p>";
       html += '<button class="btn btn-outline btn-block" data-act="coach-open-checkin">Weekly check-in</button>';
-      html += '<button class="btn btn-ghost btn-block" data-act="coach-edit-setup">Edit coach setup</button>';
+      html += '<button class="btn btn-ghost btn-block" data-act="coach-edit-setup">Edit goal, sport, and days</button>';
+      html += '<button class="btn btn-ghost btn-block" data-act="goto-gym">Open Gym</button>';
+      html += "</details>";
       return html;
     }
 
     function render(view) {
-      if (view === "coach-setup") return renderSetup();
-      if (view === "coach-review") return renderReview();
-      if (view === "coach-checkin") return renderCheckin();
+      if (view === "coach-setup" || view === "setup") return renderSetup();
+      if (view === "coach-review" || view === "review") return renderReview();
+      if (view === "coach-checkin" || view === "checkin") return renderCheckin();
       return renderHome();
     }
 
@@ -345,10 +415,27 @@
 
     function handle(act, el) {
       const g = gym();
+      if (act === "coach-home") {
+        goCoach("home");
+        host.render();
+        return true;
+      }
+      if (act === "coach-review") {
+        goCoach("review");
+        host.render();
+        return true;
+      }
       if (act === "coach-open-setup" || act === "coach-edit-setup") {
         if (act === "coach-edit-setup") g.coach.draft = Object.assign({ step: 0 }, g.coach.settings);
-        host.setTab("gym");
-        host.setGymView("coach-setup");
+        goCoach("setup");
+        host.render();
+        return true;
+      }
+      if (act === "coach-sport") {
+        const d = draft();
+        d.sport = el.getAttribute("data-v") || "";
+        if (d.sport === "bjj" && !(d.matDays || []).length) d.matDays = [];
+        save();
         host.render();
         return true;
       }
@@ -376,8 +463,9 @@
         const list = (d.weekdays || []).slice();
         const i = list.indexOf(day);
         if (i >= 0) list.splice(i, 1);
-        else if (list.length < Number(d.daysPerWeek)) list.push(day);
+        else list.push(day);
         d.weekdays = list.sort((a, b) => a - b);
+        d.daysPerWeek = Math.max(1, d.weekdays.length);
         save();
         host.render();
         return true;
@@ -392,6 +480,68 @@
         d.matDays = list.sort((a, b) => a - b);
         if (d.matDays.length) d.sport = d.sport || "bjj";
         save();
+        host.render();
+        return true;
+      }
+      if (act === "coach-day-kind") {
+        const day = Number(el.getAttribute("data-d"));
+        const kind = el.getAttribute("data-k");
+        const onHome = !host.getCoachView || host.getCoachView() === "home";
+        const target = g.coach.setupComplete && onHome ? g.coach.settings : draft();
+        const gymDays = (target.weekdays || []).slice();
+        const mats = (target.matDays || []).slice();
+        const gi = gymDays.indexOf(day);
+        const mi = mats.indexOf(day);
+        if (kind === "rest") {
+          if (gi >= 0) gymDays.splice(gi, 1);
+          if (mi >= 0) mats.splice(mi, 1);
+        } else if (kind === "gym") {
+          if (gi >= 0) gymDays.splice(gi, 1);
+          else gymDays.push(day);
+        } else if (kind === "mat") {
+          if (mi >= 0) mats.splice(mi, 1);
+          else mats.push(day);
+          if (mats.length) target.sport = target.sport || "bjj";
+        }
+        target.weekdays = gymDays.sort((a, b) => a - b);
+        target.matDays = mats.sort((a, b) => a - b);
+        target.daysPerWeek = Math.max(1, target.weekdays.length || 1);
+        if (g.coach.setupComplete && target === g.coach.settings && target.weekdays.length) {
+          g.coach.settings = Coach.migrateCoach({ settings: target }).settings;
+          const routine = Coach.rebuildFromSettings(g, g.coach.settings, profile(), C.localISODate());
+          host.getState().gym = Coach.applyRoutine(g, routine, C.localISODate());
+          host.toast("Gym days updated. Today’s workout is ready.");
+        }
+        save();
+        host.render();
+        return true;
+      }
+      if (act === "coach-accept-suggest") {
+        const suggestions = Coach.suggestImprovements({ gym: g, profile: profile(), today: C.localISODate() });
+        const sug = suggestions.find((s) => s.id === el.getAttribute("data-id"));
+        if (sug) {
+          host.getState().gym = Coach.acceptSuggestion(g, sug, profile(), C.localISODate());
+          host.toast("Added to your plan.");
+        }
+        save();
+        host.render();
+        return true;
+      }
+      if (act === "coach-regen-day") {
+        const routine = g.coach.pendingRoutine || g.coach.routine;
+        if (!routine) return true;
+        const fresh = Coach.rebuildFromSettings(g, g.coach.settings, profile(), C.localISODate());
+        const week = (routine.weeks || [])[(routine.currentWeek || 1) - 1];
+        const freshWeek = (fresh.weeks || [])[(routine.currentWeek || 1) - 1] || fresh.weeks[0];
+        const di = Number(el.getAttribute("data-day"));
+        if (week && week.days[di] && freshWeek && freshWeek.days[di]) {
+          week.days[di].exercises = freshWeek.days[di].exercises;
+          week.days[di].name = freshWeek.days[di].name;
+          week.days[di].durationMin = freshWeek.days[di].durationMin;
+        }
+        if (!g.coach.pendingRoutine) g.plan = Coach.routineToPlan(routine, routine.currentWeek, C.localISODate());
+        save();
+        host.toast("That day was rebuilt from your goal, sport, and history.");
         host.render();
         return true;
       }
@@ -421,9 +571,10 @@
       if (act === "coach-generate") {
         readEventFields();
         const d = draft();
-        if ((d.weekdays || []).length !== Number(d.daysPerWeek)) {
+        if (!(d.weekdays || []).length) {
           d.weekdays = Coach.pickWeekdays(d.daysPerWeek, d.matDays, d.weekdays);
         }
+        d.daysPerWeek = d.weekdays.length;
         g.coach.settings = Coach.migrateCoach({ settings: d }).settings;
         g.coach.pendingRoutine = Coach.generateRoutine({
           settings: g.coach.settings,
@@ -434,7 +585,7 @@
         g.coach.geminiNote = "";
         g.coach.draft = d;
         save();
-        host.setGymView("coach-review");
+        goCoach("review");
         host.toast("Routine ready. Accept it, tweak it, or regenerate.");
         host.render();
         maybeGemini(g.coach.pendingRoutine);
@@ -446,7 +597,7 @@
         host.getState().gym = Coach.applyRoutine(g, routine, C.localISODate());
         host.getState().gym.coach.setupComplete = true;
         save();
-        host.setGymView("coach");
+        goCoach("home");
         host.toast("Coach routine is now your active plan.");
         host.render();
         return true;
@@ -455,6 +606,7 @@
         const routine = g.coach.pendingRoutine || g.coach.routine;
         if (!routine) return true;
         host.setGymPickMode({ kind: "coach", day: Number(el.getAttribute("data-day")), ex: Number(el.getAttribute("data-ex")) });
+        host.setTab("gym");
         host.setGymView("library");
         host.render();
         return true;
@@ -488,8 +640,7 @@
         g.coach.weeklySummary = summary;
         if (summary.nutrition) g.coach.pendingNutrition = summary.nutrition;
         save();
-        host.setTab("gym");
-        host.setGymView("coach-checkin");
+        goCoach("checkin");
         host.render();
         return true;
       }
@@ -497,7 +648,7 @@
         const summary = g.coach.weeklySummary || Coach.weeklyCheckIn({ gym: g, profile: profile(), weights: host.getState().weights, today: C.localISODate() });
         host.getState().gym = Coach.applyWeeklyAdjustments(g, summary, C.localISODate());
         save();
-        host.setGymView("coach");
+        goCoach("home");
         host.toast("Next week is on the plan.");
         host.render();
         return true;
@@ -529,7 +680,7 @@
       if (!g.coach.pendingRoutine) g.plan = Coach.routineToPlan(routine, routine.currentWeek, C.localISODate());
       host.setGymPickMode(null);
       save();
-      host.setGymView("coach-review");
+      goCoach("review");
       host.render();
       return true;
     }

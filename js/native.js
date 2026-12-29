@@ -39,6 +39,19 @@
     return !!healthPlugin();
   }
 
+  /* @capgo/capacitor-health 7.2.15 only accepts these identifiers.
+     Sleep, restingHeartRate, and workouts make the plugin reject the whole request. */
+  const HEALTH_TYPES = ["steps", "distance", "calories", "heartRate", "weight"];
+
+  function supportedHealthTypes(list) {
+    const allow = { steps: 1, distance: 1, calories: 1, heartRate: 1, weight: 1 };
+    const out = [];
+    (list || []).forEach((t) => {
+      if (allow[t] && out.indexOf(t) < 0) out.push(t);
+    });
+    return out;
+  }
+
   function webSpeechCtor() {
     return root.SpeechRecognition || root.webkitSpeechRecognition || null;
   }
@@ -201,16 +214,17 @@
         if (avail && avail.available === false) return { ok: false, reason: "health-connect-missing" };
       } catch (err) {}
     }
-    await hp.requestAuthorization({
-      read: readTypes || ["weight", "steps", "sleep", "restingHeartRate", "workouts"],
-      write: writeTypes || [],
-    });
-    return { ok: true };
+    const read = supportedHealthTypes(readTypes && readTypes.length ? readTypes : ["weight", "steps", "heartRate"]);
+    const write = supportedHealthTypes(writeTypes || []);
+    if (!read.length && !write.length) return { ok: false, reason: "no-supported-types" };
+    await hp.requestAuthorization({ read: read, write: write });
+    return { ok: true, read: read, write: write };
   }
 
   async function readHealthSamples(dataType, startDate, endDate) {
     const hp = healthPlugin();
     if (!hp || !hp.readSamples) return [];
+    if (supportedHealthTypes([dataType]).length === 0) return [];
     const res = await hp.readSamples({ dataType: dataType, startDate: startDate, endDate: endDate, limit: 200 });
     return (res && res.samples) || [];
   }
@@ -253,6 +267,8 @@
     stopSpeech: stopSpeech,
     healthPlugin: healthPlugin,
     healthAvailable: healthAvailable,
+    healthTypes: HEALTH_TYPES.slice(),
+    supportedHealthTypes: supportedHealthTypes,
     requestHealth: requestHealth,
     readHealthSamples: readHealthSamples,
     readHealthWorkouts: readHealthWorkouts,

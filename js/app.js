@@ -36,6 +36,7 @@
     star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round"><path d="M12 3.6l2.5 5.2 5.7.8-4.1 4 1 5.7L12 16.6 6.9 19.3l1-5.7-4.1-4 5.7-.8L12 3.6z"/></svg>',
     starOn: '<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"><path d="M12 3.6l2.5 5.2 5.7.8-4.1 4 1 5.7L12 16.6 6.9 19.3l1-5.7-4.1-4 5.7-.8L12 3.6z"/></svg>',
     gym: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9v6M18 9v6M4 10.5v3M20 10.5v3M6 12h12"/></svg>',
+    coach: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="12" height="16" rx="2"/><path d="M9 4.2h6V7H9z"/><path d="M9 11h6M9 14.5h4"/></svg>',
     mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0"/><path d="M12 17v4"/><path d="M9 21h6"/></svg>',
     camera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.2"/></svg>',
   };
@@ -46,9 +47,11 @@
     { id: "prep", label: "Prep", icon: "prep" },
     { id: "foods", label: "Foods", icon: "foods" },
     { id: "gym", label: "Gym", icon: "gym" },
+    { id: "coach", label: "Coach", icon: "coach" },
     { id: "weight", label: "Weight", icon: "weight" },
     { id: "plan", label: "Plan", icon: "plan" },
   ];
+  const HASH_TABS = { today: 1, journal: 1, prep: 1, foods: 1, gym: 1, coach: 1, weight: 1, plan: 1 };
   const HUNGER = [
     { id: "low", label: "Not hungry" },
     { id: "ok", label: "Satisfied" },
@@ -136,6 +139,7 @@
   let scalerSavedId = "";
   let scalerShareText = "";
   let gymView = "home";
+  let coachView = "home";
   let gymFocus = "";
   let gymPickMode = null;
   let gymDraft = { goal: "recomp", sport: "", days: 4, equipment: "gym", q: "", muscle: "all", libEq: "all", libGoal: "all", libSport: "all", plateTarget: "", bar: "", trendEx: "bench" };
@@ -425,10 +429,15 @@
       setTab: (t) => {
         tab = t;
         lastTab = t;
+        writeTabHash(t);
       },
       getGymView: () => gymView,
       setGymView: (v) => {
         gymView = v || "home";
+      },
+      getCoachView: () => coachView,
+      setCoachView: (v) => {
+        coachView = v || "home";
       },
       getGymFocus: () => gymFocus,
       setGymFocus: (id) => {
@@ -1123,6 +1132,11 @@
       const ui = ensureGymUI();
       return ui ? ui.render() : topbar("Gym", "Gym tools are unavailable.");
     }
+    if (tab === "coach") {
+      ensureGym();
+      const ui = ensureGymUI();
+      return ui && ui.renderCoach ? ui.renderCoach() : topbar("Coach", "Coach is loading.");
+    }
     if (tab === "weight") return renderWeight();
     if (tab === "plan") return renderPlan();
     const well = ensureWellness();
@@ -1169,8 +1183,9 @@
   }
   function topbar(title, sub, extra) {
     const gymSub = tab === "gym" && gymView && gymView !== "home";
+    const coachSub = tab === "coach" && coachView && coachView !== "home";
     const wellSub = tab === "health" || tab === "meals" || tab === "photos" || tab === "partners" || tab === "habits";
-    const back = tab === "profile" || tab === "awards" || tab === "suggest" || tab === "surprise" || tab === "favorites" || tab === "scaler" || gymSub || wellSub;
+    const back = tab === "profile" || tab === "awards" || tab === "suggest" || tab === "surprise" || tab === "favorites" || tab === "scaler" || gymSub || coachSub || wellSub;
     const awardsBtn =
       tab === "awards" || tab === "profile" || tab === "suggest" || tab === "surprise" || tab === "favorites" || tab === "scaler" || wellSub
         ? ""
@@ -1206,6 +1221,31 @@
     }
     gymView = "home";
     gymPickMode = null;
+  }
+  function coachBack() {
+    coachView = "home";
+  }
+  function tabFromHash() {
+    const raw = String((typeof location !== "undefined" && location.hash) || "").replace(/^#/, "");
+    const id = raw.split(/[/?]/)[0];
+    return HASH_TABS[id] ? id : "";
+  }
+  function writeTabHash(id) {
+    if (!HASH_TABS[id] || typeof history === "undefined" || !history.replaceState) return;
+    const next = "#" + id;
+    if (location.hash === next) return;
+    try {
+      history.replaceState(history.state, "", next);
+    } catch (err) {}
+  }
+  function applyHashTab() {
+    const hashed = tabFromHash();
+    if (!hashed || !state.profile) return;
+    tab = hashed;
+    lastTab = hashed;
+    if (hashed === "journal") journalCursor = dayISO;
+    if (hashed === "gym") gymView = state.gym && state.gym.activeWorkout ? "live" : gymView === "live" && !(state.gym && state.gym.activeWorkout) ? "home" : gymView;
+    if (hashed === "coach" && coachView !== "setup" && coachView !== "review" && coachView !== "checkin") coachView = coachView || "home";
   }
 
   function quickEntryBar() {
@@ -1870,16 +1910,52 @@
   }
 
   /* ---------- Today ---------- */
+  function nextOpenMeal() {
+    const d = getDay(dayISO);
+    const empty = MEALS.find((m) => !(d[m.id] || []).length);
+    return empty ? empty.id : activeSuggestMeal();
+  }
+
+  function renderTodayNext(t, tot) {
+    const meal = nextOpenMeal();
+    const leftP = t ? Math.max(0, C.round1(t.proteinG - tot.protein)) : 0;
+    const leftK = t ? Math.max(0, Math.round(t.calorieTarget - tot.kcal)) : 0;
+    const ranked = recipesReady && window.PPSuggest ? rankFor(meal, suggestionPool(), leftP >= 25) : null;
+    const idea = ranked && ranked.items && ranked.items[0];
+    let html = '<div class="card next-card">';
+    if (t && leftK <= 0 && leftP <= 0) {
+      html += "<h2>You’re at today’s targets</h2>";
+      html += '<p class="soft">Nice work. Log only if you still eat, or check Coach for training.</p>';
+    } else if (t) {
+      html += "<h2>Next: log " + mealLabel(meal).toLowerCase() + "</h2>";
+      html += '<p class="soft">' + (leftP >= 25 ? fmtG(leftP) + " g protein still open — pick a protein-forward plate." : "You’re close on protein. Log what you eat.") + "</p>";
+    } else {
+      html += "<h2>Log the next meal</h2>";
+    }
+    html += '<button class="btn btn-primary btn-block" data-act="log-food" data-meal="' + meal + '">Log ' + mealLabel(meal).toLowerCase() + "</button>";
+    html += '<div class="next-links">';
+    html += '<button class="btn-text" data-act="open-favorites">Favorites &amp; repeats</button>';
+    html += '<button class="btn-text" data-act="open-surprise">Surprise me</button>';
+    html += '<button class="btn-text" data-act="open-suggest">More ideas</button>';
+    html += "</div>";
+    if (idea) {
+      html += '<p class="tiny muted" style="margin:10px 0 6px">Fits what’s left: <strong>' + esc(idea.recipe.name) + "</strong> · " + fmtG(idea.macros.protein) + " g protein</p>";
+      html += '<button class="btn btn-ghost btn-block" data-act="log-suggest" data-id="' + esc(idea.id) + '" data-meal="' + meal + '">Log that idea</button>';
+    }
+    html += "</div>";
+    return html;
+  }
+
   function renderToday() {
     const t = dayTargets(dayISO);
     const tot = dayTotals(dayISO);
+    const leftK = t && t.calorieTarget ? Math.max(0, t.calorieTarget - tot.kcal) : tot.kcal;
     const kcalPct = t && t.calorieTarget ? tot.kcal / t.calorieTarget : 0;
     const sub =
       dayISO === C.localISODate()
         ? greeting()
         : prettyDate(dayISO);
     let html = topbar(datedTitle(), esc(sub), dateNavBtns());
-    html += quickEntryBar();
     html += syncNudgeCard();
     if (signedInViaLinkNote && rootCloud() && rootCloud().isSignedIn()) {
       html +=
@@ -1890,15 +1966,15 @@
     html += '<div class="fold-layout"><div class="fold-meals"><div class="card rings-card">';
     html += '<div class="rings">';
     html += '<div class="ring-wrap">' + ringSVG(kcalPct, "var(--accent)", 160, 13);
-    html += '<div class="ring-center"><div class="num">' + fmtKcal(tot.kcal) + "</div>";
-    html += '<div class="lbl">' + (t ? "of " + fmtKcal(t.calorieTarget) + " kcal" : "kcal logged") + "</div></div></div>";
+    html += '<div class="ring-center"><div class="num">' + fmtKcal(leftK) + "</div>";
+    html += '<div class="lbl">' + (t ? "kcal left" : "kcal logged") + "</div></div></div>";
     html += '<div class="macro-col">';
-    html += macroRow("Protein", tot.protein, t && t.proteinG, "var(--sage)");
-    html += macroRow("Carbs", tot.carbs, t && t.carbsG, "var(--gold)");
-    html += macroRow("Fat", tot.fat, t && t.fatG, "var(--rose)");
+    html += macroRowLeft("Protein", tot.protein, t && t.proteinG, "var(--sage)");
+    html += macroRowLeft("Carbs", tot.carbs, t && t.carbsG, "var(--gold)");
+    html += macroRowLeft("Fat", tot.fat, t && t.fatG, "var(--rose)");
     html += "</div></div>";
-    html += '<button class="linkish" data-act="goto-journal">Open food journal →</button>';
     html += "</div>";
+    html += renderTodayNext(t, tot);
     if (t && t.trainingBump) {
       html += '<p class="tiny muted" style="margin:8px 2px 0">Training-day targets include +' + t.trainingBump.kcal + " kcal.</p>";
     }
@@ -1911,10 +1987,10 @@
     MEALS.forEach((m) => {
       const items = d[m.id] || [];
       const mtot = C.sumMacros(items);
-      html += '<div class="card"><div class="meal-head"><h2>' + m.label + "</h2>";
+      html += '<div class="card meal-card"><div class="meal-head"><h2>' + m.label + "</h2>";
       html += '<button class="add-chip" data-act="log-food" data-meal="' + m.id + '" aria-label="Add to ' + m.label + '">' + ICONS.plus + "</button></div>";
       if (!items.length) {
-        html += '<p class="muted tiny">Nothing here yet. Add a food or a prep serving.</p>';
+        html += '<p class="muted tiny">Nothing logged yet.</p>';
       } else {
         items.forEach((e) => {
           html += entryRow(e, m.id, dayISO, false);
@@ -1924,13 +2000,15 @@
       html += "</div>";
     });
 
+    html += '<details class="more-block"><summary>More for today</summary>';
+    html += quickEntryBar();
     if (d.note || d.hunger || d.mood || d.felt) {
       html += '<div class="card"><h2>How the day felt</h2>' + dayFeelSummary(d);
       html += '<button class="btn btn-ghost btn-block" data-act="goto-journal">Edit in journal</button></div>';
     } else {
-      html += '<div class="card"><p class="soft" style="margin:0 0 10px">Want to jot how you felt today?</p>';
-      html += '<button class="btn btn-ghost btn-block" data-act="goto-journal">Add a journal note</button></div>';
+      html += '<button class="btn btn-ghost btn-block" data-act="goto-journal">Add a journal note</button>';
     }
+    html += "</details>";
     html += '</div><div class="fold-side">' + renderTodaySuggest() + "</div></div>";
     return html;
   }
@@ -1954,6 +2032,20 @@
       '</div><div class="val">' +
       fmtG(val) +
       (tgt != null ? "<span class=\"muted\"> / " + tgt + " g</span>" : " g") +
+      "</div></div></div>"
+    );
+  }
+  function macroRowLeft(name, val, tgt, color) {
+    const left = tgt != null ? Math.max(0, tgt - val) : val;
+    const pct = tgt ? val / tgt : 0;
+    return (
+      '<div class="macro-item">' +
+      ringSVG(pct, color, 44, 5) +
+      "<div><div class=\"name\">" +
+      name +
+      '</div><div class="val">' +
+      fmtG(left) +
+      (tgt != null ? "<span class=\"muted\"> g left</span>" : " g") +
       "</div></div></div>"
     );
   }
@@ -2026,25 +2118,17 @@
     const d = getDay(iso);
     const today = C.localISODate();
     const title = iso === today ? "Journal" : prettyDate(iso);
-    let html = topbar(title, "Your food story, day by day", dateNavBtns().replace(/day-prev/g, "j-prev").replace(/day-next/g, "j-next").replace(/day-today/g, "j-today"));
+    let html = topbar(title, t ? fmtKcal(Math.max(0, t.calorieTarget - tot.kcal)) + " kcal left" : "Your food story, day by day", dateNavBtns().replace(/day-prev/g, "j-prev").replace(/day-next/g, "j-next").replace(/day-today/g, "j-today"));
     html += '<div class="fold-layout journal-fold">';
     html += renderCalendar(iso);
     html += '<div class="fold-main">';
-    html += quickEntryBar();
-    html += '<button type="button" class="btn btn-ghost btn-block" style="margin-bottom:14px" data-act="open-favorites">Favorites, recents, copy yesterday</button>';
-    html += '<div class="card rings-card"><div class="row" style="margin-bottom:8px"><h2 style="margin:0">Daily totals</h2>';
-    html += '<span class="muted tiny">' + (t ? "vs your targets" : "log a profile to see targets") + "</span></div>";
-    html += '<div class="stat-grid" style="margin-bottom:8px">';
-    html += statBox("Calories", fmtKcal(tot.kcal) + (t ? " / " + fmtKcal(t.calorieTarget) : ""), tot.kcal, t && t.calorieTarget, "var(--accent)");
-    html += statBox("Protein", fmtG(tot.protein) + (t ? " / " + t.proteinG + " g" : " g"), tot.protein, t && t.proteinG, "var(--sage)");
-    html += statBox("Carbs", fmtG(tot.carbs) + (t ? " / " + t.carbsG + " g" : " g"), tot.carbs, t && t.carbsG, "var(--gold)");
-    html += statBox("Fat", fmtG(tot.fat) + (t ? " / " + t.fatG + " g" : " g"), tot.fat, t && t.fatG, "var(--rose)");
-    html += "</div></div>";
+    html += '<button type="button" class="btn btn-primary btn-block" style="margin-bottom:12px" data-act="log-food" data-meal="breakfast">Log a food</button>';
+    html += '<p class="tiny muted" style="margin:0 0 12px">' + fmtKcal(tot.kcal) + (t ? " / " + fmtKcal(t.calorieTarget) : "") + " kcal · " + fmtG(tot.protein) + (t ? " / " + t.proteinG : "") + " g protein</p>";
 
     const entries = dayEntries(iso).slice().sort((a, b) => (a.time || "99:99").localeCompare(b.time || "99:99"));
     if (!entries.length) {
-      html += '<div class="card"><div class="empty">' + ICONS.journal + "<h3>A fresh page</h3><p>Nothing logged on this day yet. Add a meal, or re-log something from another day.</p></div>";
-      html += '<button class="btn btn-primary btn-block" data-act="log-food" data-meal="breakfast">Log a food</button></div>';
+      html += '<div class="card"><div class="empty">' + ICONS.journal + "<h3>A fresh page</h3><p>Nothing logged on this day yet. Log a food, or copy yesterday from Favorites.</p></div>";
+      html += '<button class="btn btn-ghost btn-block" data-act="open-favorites">Favorites, recents, copy yesterday</button></div>';
     } else {
       let lastMeal = "";
       html += '<div class="card journal-list">';
@@ -2061,17 +2145,19 @@
       html += "</div>";
     }
 
+    html += '<details class="more-block"><summary>Notes, voice, and export</summary>';
+    html += quickEntryBar();
+    html += '<button type="button" class="btn btn-ghost btn-block" style="margin-bottom:12px" data-act="open-favorites">Favorites, recents, copy yesterday</button>';
     html += '<div class="card"><h2>How did you feel?</h2>';
-    html += '<p class="hint" style="margin-top:0">Little notes help you notice patterns. This stays on your phone.</p>';
     html += '<div class="field-label">Hunger</div>' + chipRow("hunger", HUNGER, d.hunger);
     html += '<div class="field-label">Mood</div>' + chipRow("mood", MOOD, d.mood);
     html += '<div class="field-label">How you felt</div>' + chipRow("felt", FELT, d.felt);
     html += '<label class="field" style="margin-top:12px">Day note<textarea id="day-note" rows="3" placeholder="Energy, sleep, cravings, a win…">' + esc(d.note || "") + "</textarea></label>";
     html += '<button class="btn btn-ghost btn-block" data-act="save-day-note" style="margin-top:10px">Save note</button></div>';
-
     html += '<div class="btn-row" style="margin-top:14px">';
     html += '<button class="btn btn-outline" data-act="export-journal-csv">Export journal CSV</button>';
     html += '<button class="btn btn-outline" data-act="export-backup">Backup JSON</button></div>';
+    html += "</details>";
     html += "</div></div>";
     return html;
   }
@@ -2152,15 +2238,16 @@
 
   /* ---------- Prep ---------- */
   function renderPrep() {
-    let html = topbar("Meal prep", "Build a batch once, then log servings all week.");
-    html += '<div class="btn-row" style="margin-bottom:14px">';
-    html += '<button type="button" class="btn btn-primary" data-act="open-scaler" data-mode="containers">Containers</button>';
-    html += '<button type="button" class="btn btn-ghost" data-act="open-scaler" data-mode="shop">Shopping</button></div>';
+    let html = topbar("Meal prep", state.recipes.length ? "Log a serving from a batch you already made." : "Build a batch once, then log servings all week.");
     if (!state.recipes.length) {
-      html += '<div class="card"><div class="empty">' + ICONS.prep + "<h3>No preps yet</h3><p>Create a recipe from foods in your database. We’ll do the per-serving math for you.</p></div>";
+      html += '<div class="card"><div class="empty">' + ICONS.prep + "<h3>No preps yet</h3><p>Create a recipe from foods you already log. We’ll do the per-serving math.</p></div>";
       html += '<button class="btn btn-primary btn-block" data-act="new-recipe">New recipe</button></div>';
+      html += '<details class="more-block"><summary>Containers and shopping</summary>';
+      html += '<div class="btn-row">';
+      html += '<button type="button" class="btn btn-ghost" data-act="open-scaler" data-mode="containers">Containers</button>';
+      html += '<button type="button" class="btn btn-ghost" data-act="open-scaler" data-mode="shop">Shopping</button></div></details>';
     } else {
-      html += '<button class="btn btn-primary btn-block" data-act="new-recipe" style="margin-bottom:14px">New recipe</button>';
+      html += '<button class="btn btn-ghost btn-block" data-act="new-recipe" style="margin-bottom:14px">New recipe</button>';
       html += '<div class="prep-grid">';
       state.recipes.forEach((r) => {
         const per = C.recipePerServing(r.items || [], r.servings || 1);
@@ -2187,6 +2274,10 @@
         html += '<button class="btn btn-ghost" data-act="edit-recipe" data-id="' + r.id + '">Edit</button></div></div>';
       });
       html += "</div>";
+      html += '<details class="more-block"><summary>Containers and shopping</summary>';
+      html += '<div class="btn-row">';
+      html += '<button type="button" class="btn btn-ghost" data-act="open-scaler" data-mode="containers">Containers</button>';
+      html += '<button type="button" class="btn btn-ghost" data-act="open-scaler" data-mode="shop">Shopping</button></div></details>';
     }
     return html;
   }
@@ -2729,11 +2820,12 @@
     html += '<button type="button" class="icon-btn sm" data-act="open-barcode" aria-label="Scan or enter a barcode">' + ICONS.barcode + "</button></div>";
     html += filterChipsHtml();
     if (foodsError) html += '<div class="note">Could not load the built-in database. You can still add custom foods or search online. ' + esc(foodsError) + "</div>";
-    html += '<div class="btn-row" style="margin-bottom:12px"><button class="btn btn-ghost" data-act="add-custom">Add custom</button>';
-    html += '<button class="btn btn-ghost" data-act="import-foods">Import CSV / JSON</button></div>';
     html += '<div id="search-results" class="card" style="padding-top:4px;padding-bottom:8px">';
     html += renderFoodResults(foodsQuery);
     html += "</div>";
+    html += '<details class="more-block"><summary>Add or import foods</summary>';
+    html += '<div class="btn-row"><button class="btn btn-ghost" data-act="add-custom">Add custom</button>';
+    html += '<button class="btn btn-ghost" data-act="import-foods">Import CSV / JSON</button></div></details>';
     return html;
   }
   function renderFoodResults(q) {
@@ -2777,16 +2869,18 @@
       const curLb = latest ? toLb(latest.weight) : t.weightLb;
       remain = C.round1(Math.abs(displayWeight(curLb) - displayWeight(t.goalLb)));
     }
-    let html = topbar("Weight", "Log a weigh-in and watch the trend.");
-    html += quickEntryBar();
+    const weighedToday = latest && latest.date === C.localISODate();
+    let html = topbar("Weight", weighedToday ? "Today’s weigh-in is in." : "Log today’s weigh-in.");
     html += '<div class="stat-grid">';
     html += '<div class="stat"><div class="lbl">Latest</div><div class="val">' + currentDisp + ' <span class="tiny muted">' + unit + "</span></div></div>";
     html += '<div class="stat"><div class="lbl">7-day average</div><div class="val">' + (avg != null ? avg : "—") + ' <span class="tiny muted">' + unit + "</span></div></div>";
     html += '<div class="stat"><div class="lbl">Goal</div><div class="val">' + goalDisp + ' <span class="tiny muted">' + unit + "</span></div></div>";
     html += '<div class="stat"><div class="lbl">To go</div><div class="val">' + remain + ' <span class="tiny muted">' + unit + "</span></div></div>";
     html += "</div>";
-    html += '<div class="card" style="margin-top:14px"><h2>Trend</h2>' + weightChart(sorted) + "</div>";
-    html += '<button class="btn btn-primary btn-block" style="margin:14px 0" data-act="weigh-in">Log weigh-in</button>';
+    html += '<button class="btn btn-primary btn-block" style="margin:14px 0" data-act="weigh-in">' + (weighedToday ? "Update weigh-in" : "Log weigh-in") + "</button>";
+    html += '<div class="card"><h2>Trend</h2>' + weightChart(sorted) + "</div>";
+    html += '<details class="more-block"><summary>History, tape, and voice</summary>';
+    html += quickEntryBar();
     if (sorted.length) {
       html += '<div class="card">';
       sorted
@@ -2806,8 +2900,11 @@
             '" aria-label="Delete">×</button></div></div>';
         });
       html += "</div>";
+    } else {
+      html += '<p class="soft">No weigh-ins yet. Log the first one above.</p>';
     }
     html += renderWeightMeasures();
+    html += "</details>";
     return html;
   }
   function renderWeightMeasures() {
@@ -2975,34 +3072,7 @@
     const idx = currentWeekIndex();
     const drift = planDrift();
     const habits = habitsFor(t && t.intensity);
-    let html = topbar("Small steps", t && t.direction === "maintain" ? "Habits to keep you steady." : "A weekly path sized to the pace you picked.");
-    if (t) {
-      html += '<div class="card pace-card">' + intensityBadge(t);
-      const paceLb = Math.abs(t.floored || t.capped ? t.impliedWeeklyLb : t.weeklyLb);
-      const paceDisp = t.units === "metric" ? C.round1(C.lbToKg(paceLb)) : C.round1(paceLb);
-      const paceUnit = t.units === "metric" ? "kg" : "lb";
-      html +=
-        '<p style="margin:8px 0 0" class="soft">About <strong>' +
-        paceDisp +
-        " " +
-        paceUnit +
-        "</strong> a week" +
-        (t.goalWeeks ? " · " + t.goalWeeks + " weeks" : t.weeksToGoal ? " · roughly " + Math.ceil(t.weeksToGoal / 7) + " weeks" : "") +
-        (t.goalDate ? " · " + prettyDate(t.goalDate) : "") +
-        ".</p>";
-      html += '<p class="tiny muted" style="margin:6px 0 0">' + esc(t.intensityHint) + "</p>";
-      if (t.intensity === "too_fast" && t.safeDate) {
-        html +=
-          '<div class="note" style="margin-top:10px">This date is faster than recommended. Earliest safer date: ' +
-          prettyDate(t.safeDate) +
-          '. <button class="btn-text" type="button" data-act="pace-recommended">Use recommended pace</button></div>';
-      }
-      html += '<button class="btn btn-ghost btn-block" style="margin-top:10px" data-act="goto-profile">Adjust time frame</button></div>';
-    }
-
-    html += awardsTeaser();
-    html += gymPlanTeaser();
-
+    let html = topbar("This week", "Check off the small steps that move the plan.");
     if (drift && drift.kind !== "on") {
       html +=
         '<div class="note ' +
@@ -3012,16 +3082,17 @@
           ? "You’re a little ahead of this week’s target. Nice work — we can ease the upcoming weeks if you like."
           : "You’re a little behind this week. No stress — we can gently rebase the plan from where you are now.") +
         ' <button class="btn-text" data-act="recalc-plan">Recalculate plan</button></div>';
-    } else if (drift && drift.kind === "on") {
-      html += '<div class="note sage">You’re right about on pace. Keep the small steps going.</div>';
     }
 
     const weeks = state.plan.weeks;
-    weeks.forEach((w, i) => {
-      const current = i === idx;
+    const currentWeek = weeks[idx] || weeks[0];
+    if (currentWeek) {
+      const w = currentWeek;
+      const i = idx;
       const prog = habitProgress(w);
-      html += '<div class="card week' + (current ? " current" : "") + '">';
-      html += '<div class="row"><div><div class="pill">' + (current ? "This week" : "Week " + (i + 1)) + "</div>";
+      html += '<div class="card week current">';
+      if (t) html += intensityBadge(t);
+      html += '<div class="row"><div><div class="pill">This week</div>';
       html += '<div class="soft" style="margin-top:6px">' + prettyDate(w.start) + " – " + prettyDate(C.addDaysISO(w.start, 6)) + "</div></div>";
       html += '<div class="kcal">→ ' + displayWeight(w.targetWeight) + " " + unit + "</div></div>";
       habits.forEach((h) => {
@@ -3052,9 +3123,55 @@
         html += '<div class="tiny muted">' + done + " / " + target + "</div></div></div>";
       });
       html += "</div>";
+    }
+
+    html += '<details class="more-block"><summary>Pace, awards, gym, and later weeks</summary>';
+    if (t) {
+      html += '<div class="card pace-card">' + intensityBadge(t);
+      const paceLb = Math.abs(t.floored || t.capped ? t.impliedWeeklyLb : t.weeklyLb);
+      const paceDisp = t.units === "metric" ? C.round1(C.lbToKg(paceLb)) : C.round1(paceLb);
+      const paceUnit = t.units === "metric" ? "kg" : "lb";
+      html +=
+        '<p style="margin:8px 0 0" class="soft">About <strong>' +
+        paceDisp +
+        " " +
+        paceUnit +
+        "</strong> a week" +
+        (t.goalWeeks ? " · " + t.goalWeeks + " weeks" : t.weeksToGoal ? " · roughly " + Math.ceil(t.weeksToGoal / 7) + " weeks" : "") +
+        (t.goalDate ? " · " + prettyDate(t.goalDate) : "") +
+        ".</p>";
+      html += '<p class="tiny muted" style="margin:6px 0 0">' + esc(t.intensityHint) + "</p>";
+      if (t.intensity === "too_fast" && t.safeDate) {
+        html +=
+          '<div class="note" style="margin-top:10px">This date is faster than recommended. Earliest safer date: ' +
+          prettyDate(t.safeDate) +
+          '. <button class="btn-text" type="button" data-act="pace-recommended">Use recommended pace</button></div>';
+      }
+      html += '<button class="btn btn-ghost btn-block" style="margin-top:10px" data-act="goto-profile">Adjust time frame</button></div>';
+    }
+    html += awardsTeaser();
+    html += gymPlanTeaser();
+    weeks.forEach((w, i) => {
+      if (i === idx) return;
+      const prog = habitProgress(w);
+      html += '<div class="card week">';
+      html += '<div class="row"><div><div class="pill">Week ' + (i + 1) + "</div>";
+      html += '<div class="soft" style="margin-top:6px">' + prettyDate(w.start) + " – " + prettyDate(C.addDaysISO(w.start, 6)) + "</div></div>";
+      html += '<div class="kcal">→ ' + displayWeight(w.targetWeight) + " " + unit + "</div></div>";
+      habits.forEach((h) => {
+        let done = 0;
+        let target = h.target;
+        if (h.auto === "fullDays") done = prog.fullDays;
+        else if (h.auto === "proteinDays") done = prog.proteinDays;
+        else if (h.auto === "weighIns") done = prog.weighIns;
+        else done = Number(w.checks[h.id] || 0);
+        html += '<div class="tiny muted">' + h.label + " · " + done + " / " + target + "</div>";
+      });
+      html += "</div>";
     });
     html += '<button class="btn btn-ghost btn-block" style="margin-top:12px" data-act="recalc-plan">Recalculate from latest weight</button>';
     html += '<p class="disclaimer" style="margin-top:14px">Weekly targets are an estimate, not medical advice.</p>';
+    html += "</details>";
     return html;
   }
 
@@ -4193,11 +4310,14 @@
       b.addEventListener("click", () => {
         tab = b.getAttribute("data-tab");
         lastTab = tab;
+        writeTabHash(tab);
+        try { window.scrollTo(0, 0); } catch (err) {}
         if (tab === "journal") journalCursor = dayISO;
         if (tab === "gym") {
           if (state.gym && state.gym.activeWorkout && gymView === "home") gymView = "live";
           if (!(state.gym && state.gym.activeWorkout) && gymView === "live") gymView = "home";
         }
+        if (tab === "coach") coachView = "home";
         if (tab === "foods") loadFoodExtras();
         dismissSheet();
         const boot = window.PPBoot;
@@ -4973,6 +5093,11 @@
         render();
         return;
       }
+      if (tab === "coach" && coachView && coachView !== "home") {
+        coachBack();
+        render();
+        return;
+      }
       tab = lastTab || "today";
       render();
       return;
@@ -4981,7 +5106,19 @@
       tab = "gym";
       lastTab = "gym";
       gymView = "home";
+      writeTabHash("gym");
       dismissSheet();
+      render();
+      return;
+    }
+    if (act === "goto-coach") {
+      tab = "coach";
+      lastTab = "coach";
+      coachView = "home";
+      writeTabHash("coach");
+      dismissSheet();
+      const boot = window.PPBoot;
+      if (boot && boot.ensureForTab) boot.ensureForTab("coach").then(() => render()).catch(() => render());
       render();
       return;
     }
@@ -6111,6 +6248,16 @@
       deferredInstall = e;
     });
     ensureGym();
+    applyHashTab();
+    if (tab !== "today" && window.PPBoot && window.PPBoot.ensureForTab) {
+      window.PPBoot.ensureForTab(tab).then(() => render()).catch(() => {});
+    }
+    window.addEventListener("hashchange", () => {
+      applyHashTab();
+      const boot = window.PPBoot;
+      if (boot && boot.ensureForTab) boot.ensureForTab(tab).then(() => render()).catch(() => render());
+      else render();
+    });
     if (state.gym && state.gym.settings) {
       gymDraft.goal = state.gym.settings.lastGoal || gymDraft.goal;
       gymDraft.days = state.gym.settings.lastDays || gymDraft.days;
@@ -6237,8 +6384,11 @@
     suggestRank: (opts) => (window.PPSuggest ? window.PPSuggest.rank(opts) : null),
     setTab: (t) => {
       tab = t;
+      writeTabHash(t);
+      try { window.scrollTo(0, 0); } catch (err) {}
       if (t === "journal") journalCursor = dayISO;
       if (t === "gym") gymView = state.gym && state.gym.activeWorkout ? "live" : "home";
+      if (t === "coach") coachView = "home";
       if (t === "foods" || t === "meals") loadFoodExtras();
       const boot = window.PPBoot;
       if (boot && boot.ensureForTab) boot.ensureForTab(t).then(() => render()).catch(() => render());
@@ -6246,6 +6396,10 @@
     },
     setGymView: (v) => {
       gymView = v || "home";
+      render();
+    },
+    setCoachView: (v) => {
+      coachView = v || "home";
       render();
     },
     dayTargets,

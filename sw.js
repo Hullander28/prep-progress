@@ -1,5 +1,5 @@
 /* Prep & Progress service worker — cache the shell first; data and feature scripts fill in on use. */
-const VERSION = "pp-v22-2026-12-29-cleanup";
+const VERSION = "pp-v23-2026-12-29-coach-tab";
 const SHELL = [
   "./",
   "./index.html",

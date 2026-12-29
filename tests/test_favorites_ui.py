@@ -65,7 +65,7 @@ def run(page):
     page.goto(f"http://127.0.0.1:{PORT}/", wait_until="domcontentloaded")
     page.wait_for_function("() => window.PPApp && window.PPApp.builtinRecipes && window.PPApp.builtinRecipes().length >= 24", timeout=20000)
     page.evaluate(SEED)
-    page.locator("[data-act='open-favorites']").click()
+    page.locator("[data-act='open-favorites']").first.click()
     page.wait_for_selector("[data-act='copy-day']")
     assert page.locator("[data-act='back-tab']").get_attribute("aria-label") == "Back"
     page.locator("[data-act='copy-day'][data-meal='breakfast']").click()
@@ -78,7 +78,7 @@ def run(page):
     page.locator("[data-act='back-tab']").click()
     page.wait_for_selector(".rings")
     page.evaluate(SEED)
-    page.locator("[data-act='open-favorites']").click()
+    page.locator("[data-act='open-favorites']").first.click()
     page.wait_for_selector("[data-act='toggle-fav-recent']")
     page.locator("[data-act='toggle-fav-recent']").first.click()
     page.wait_for_selector("[data-act='fav-log']")

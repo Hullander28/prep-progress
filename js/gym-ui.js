@@ -81,7 +81,7 @@
         const bump = G.trainingBumpFor(g, iso);
         if (bump && (bump.kcal || bump.protein || bump.carbs || bump.fat)) {
           const cut = html.lastIndexOf("</div>");
-          html = html.slice(0, cut) + '<p class="tiny muted" style="margin:8px 0 0">Training-day bump: +' + bump.kcal + " kcal · +" + bump.protein + "g protein · +" + bump.carbs + "g carbs</p></div>";
+          html = html.slice(0, cut) + '<p class="tiny muted" style="margin:8px 0 0">Training-day bump: +' + bump.kcal + " kcal · +" + bump.protein + "g protein</p></div>";
         }
         return html;
       }
@@ -89,30 +89,28 @@
       const done = G.workoutsOn(g, iso);
       const training = G.isTrainingDay(g, iso);
       const bump = G.trainingBumpFor(g, iso);
-      let html = '<div class="card gym-today-card">';
+      const next = root.PPCoach && root.PPCoach.nextSessionHint ? root.PPCoach.nextSessionHint(g, iso) : null;
+      let html = '<div class="card gym-today-card compact-card">';
       html += '<div class="row"><h2 style="margin:0">Training</h2>';
       html += '<span class="pill' + (training ? "" : " muted-pill") + '">' + (training ? "Training day" : "Rest day") + "</span></div>";
       if (g.activeWorkout) {
-        html += '<p class="soft" style="margin:8px 0">Workout in progress: <strong>' + esc(g.activeWorkout.name) + "</strong></p>";
+        html += '<p class="soft" style="margin:8px 0">In progress: <strong>' + esc(g.activeWorkout.name) + "</strong></p>";
         html += '<button class="btn btn-primary btn-block" data-act="gym-resume">Resume workout</button>';
       } else if (done.length) {
-        html += '<p class="soft" style="margin:8px 0">Logged ' + esc(done[done.length - 1].name) + " · " + done.length + (done.length === 1 ? " session" : " sessions") + " today.</p>";
+        html += '<p class="soft" style="margin:8px 0">Logged ' + esc(done[done.length - 1].name) + ".</p>";
         html += '<button class="btn btn-ghost btn-block" data-act="goto-gym">Open Gym</button>';
       } else if (planned) {
-        html += '<p class="soft" style="margin:8px 0">Today’s plan: <strong>' + esc(planned.name) + "</strong> · " + (planned.exercises || []).length + " exercises</p>";
-        html += '<button class="btn btn-primary btn-block" data-act="gym-start-planned">Start today’s workout</button>';
+        html += '<p class="soft" style="margin:8px 0"><strong>' + esc(planned.name) + "</strong> · " + (planned.exercises || []).length + " exercises</p>";
+        html += '<button class="btn btn-primary btn-block" data-act="gym-start-planned">Start</button>';
       } else if (g.plan && g.plan.active) {
-        html += '<p class="soft" style="margin:8px 0">No session scheduled today. Recover, walk, or start a quick workout.</p>';
+        html += '<p class="soft" style="margin:8px 0">' + (next && !next.today ? esc(next.label) : "Rest day. Recover, walk, or start a quick workout.") + "</p>";
         html += '<button class="btn btn-ghost btn-block" data-act="gym-start-empty">Quick workout</button>';
       } else {
-        html += '<p class="soft" style="margin:8px 0">Set a weekly plan or jump into a quick session.</p>';
-        html += '<button class="btn btn-primary btn-block" data-act="goto-gym">Open Gym</button>';
-      }
-      if (cui && !(g.coach && g.coach.setupComplete)) {
-        html += '<button class="btn btn-outline btn-block" data-act="coach-open-setup">Set up coach</button>';
+        html += '<p class="soft" style="margin:8px 0">Start a quick session, or open Coach to build the week.</p>';
+        html += '<button class="btn btn-primary btn-block" data-act="goto-coach">Open Coach</button>';
       }
       if (bump && (bump.kcal || bump.protein || bump.carbs || bump.fat)) {
-        html += '<p class="tiny muted" style="margin:8px 0 0">Training-day bump: +' + bump.kcal + " kcal · +" + bump.protein + "g protein · +" + bump.carbs + "g carbs</p>";
+        html += '<p class="tiny muted" style="margin:8px 0 0">Training-day bump: +' + bump.kcal + " kcal · +" + bump.protein + "g protein</p>";
       }
       html += "</div>";
       return html;
@@ -128,12 +126,10 @@
 
     function gymNav() {
       const items = [
-        ["coach", "Coach"],
         [gym().plan ? "plan" : "setup", "Plan"],
         ["suggested", "Suggested"],
         ["library", "Library"],
         ["history", "History"],
-        ["goals", "Goals"],
         ["bjj", "BJJ"],
       ];
       return (
@@ -175,33 +171,36 @@
       const planned = G.plannedDayFor(g.plan, iso);
       const streak = G.gymStreak(g, iso);
       const prs = g.prs && Object.keys(g.prs).length ? g.prs : G.computePrs(g);
-      let html = top("Gym", "Plans, lifts, and recovery — offline.");
-      html += host.quickEntryBar ? host.quickEntryBar() : "";
-      html += gymNav();
-      html += heroCard();
-      html += '<div class="fold-layout gym-fold"><div class="gym-main">';
-      if (coach()) html += coach().homeCard();
-      html += '<div class="card"><h2>Body weight</h2>' + weightSnapshot() + "</div>";
-
-      html += '<div class="card gym-today-panel">';
-      html += '<div class="row"><h2 style="margin:0">Today</h2><span class="pill">' + (G.isTrainingDay(g, iso) ? "Training day" : "Rest day") + "</span></div>";
+      const next = root.PPCoach && root.PPCoach.nextSessionHint ? root.PPCoach.nextSessionHint(g, iso) : null;
+      let html = top("Gym", g.activeWorkout ? "Workout in progress." : planned ? "Today’s session is ready." : "Start a session.");
+      html += '<div class="card gym-today-panel gym-hero">';
+      html += '<div class="gym-hero-kicker">' + (G.isTrainingDay(g, iso) ? "Training day" : "Rest day") + "</div>";
       if (g.activeWorkout) {
-        html += '<p class="soft">In progress: ' + esc(g.activeWorkout.name) + "</p>";
+        html += "<h2>" + esc(g.activeWorkout.name) + "</h2>";
+        html += '<p class="soft">Pick up the live session.</p>';
         html += '<button class="btn btn-primary btn-block" data-act="gym-resume">Resume workout</button>';
+      } else if (planned) {
+        html += "<h2>" + esc(planned.name) + "</h2>";
+        html += '<p class="soft">' + (planned.exercises || []).length + " exercises on today’s plan.</p>";
+        html += '<button class="btn btn-primary btn-block" data-act="gym-start-planned">Start</button>';
+        html += '<button class="btn btn-ghost btn-block" data-act="gym-start-empty">Quick workout</button>';
       } else {
-        if (planned) html += '<p class="soft">Scheduled: <strong>' + esc(planned.name) + "</strong></p>";
-        else html += '<p class="soft">No planned session today.</p>';
-        html += '<div class="btn-row">';
-        if (planned) html += '<button class="btn btn-primary" data-act="gym-start-planned">Start plan</button>';
-        html += '<button class="btn ' + (planned ? "btn-ghost" : "btn-primary") + '" data-act="gym-start-empty">Quick workout</button>';
-        html += "</div>";
-        html += '<button class="btn btn-outline btn-block" style="margin-top:10px" data-act="gym-view" data-view="suggested">Suggested workouts</button>';
+        html += "<h2>" + (g.plan ? "No session today" : "Start training") + "</h2>";
+        html += '<p class="soft">' + (next && !next.today ? "Next: " + esc(next.label) + "." : g.plan ? "Rest day. Recover, or start a quick workout." : "Build a plan, ask Coach, or jump into a quick workout.") + "</p>";
+        html += '<button class="btn btn-primary btn-block" data-act="gym-start-empty">Quick workout</button>';
+        html += '<button class="btn btn-ghost btn-block" data-act="gym-view" data-view="setup">' + (g.plan ? "Change plan" : "Build a plan") + "</button>";
       }
-      html += '<p class="tiny muted" style="margin:10px 0 0">Gym streak ' + streak.current + " · best " + streak.best + " · " + streak.sessions + " sessions logged</p>";
+      if (g.plan && (g.activeWorkout || planned)) {
+        html += '<button class="btn-text" data-act="gym-view" data-view="setup">Change plan</button>';
+      }
+      html += '<p class="tiny muted" style="margin:10px 0 0">This week ' + G.weekSessions(g, C.addDaysISO(iso, -((new Date(iso + "T12:00:00").getDay() + 6) % 7))) + " · streak " + streak.current + "</p>";
       html += "</div>";
-      html += volumeCard(g, iso);
+      if (coach()) html += coach().homeCard();
+      html += gymNav();
 
-      html += '<div class="card"><div class="row"><h2 style="margin:0">Weekly plan</h2>';
+      html += '<div class="fold-layout gym-fold"><div class="gym-main">';
+      html += '<details class="more-block"><summary>Weekly plan</summary>';
+      html += '<div class="row"><h2 style="margin:0">Weekly plan</h2>';
       html += '<button class="btn-text" data-act="gym-view" data-view="setup">' + (g.plan ? "Change" : "Create") + "</button></div>";
       if (g.plan) {
         html += '<p class="soft" style="margin-top:0">' + esc(g.plan.name) + (g.plan.active ? "" : " · paused") + "</p>";
@@ -211,25 +210,27 @@
         });
         html += '<button class="btn btn-ghost btn-block" style="margin-top:10px" data-act="gym-view" data-view="plan">Edit plan</button>';
       } else {
-        html += '<p class="soft">Pick a goal, optional sport, days per week, and equipment. We’ll suggest a split you can edit.</p>';
+        html += '<p class="soft">Pick a goal, optional sport, days per week, and equipment.</p>';
         html += '<button class="btn btn-primary btn-block" data-act="gym-view" data-view="setup">Build a plan</button>';
         html += '<button class="btn btn-ghost btn-block" data-act="gym-view" data-view="suggested">Browse suggested workouts</button>';
       }
-      html += "</div>";
+      html += "</details>";
 
-      html += '<div class="card"><div class="row"><h2 style="margin:0">Strength goals</h2><button class="btn-text" data-act="gym-view" data-view="goals">Manage</button></div>';
+      html += '<details class="more-block"><summary>Progress</summary>';
+      html += '<div class="card" style="box-shadow:none"><h2>Body weight</h2>' + weightSnapshot() + "</div>";
+      html += volumeCard(g, iso);
+      html += '<div class="card" style="box-shadow:none"><div class="row"><h2 style="margin:0">Strength goals</h2><button class="btn-text" data-act="gym-view" data-view="goals">Manage</button></div>';
       if (!(g.strengthGoals || []).length) html += '<div class="gym-empty"><strong>No strength goals yet</strong><p>Set a target for bench, squat, or any lift.</p></div>';
       (g.strengthGoals || []).slice(0, 4).forEach((goal) => {
         html += goalRow(goal, prs);
       });
       html += "</div>";
-
       const prIds = Object.keys(prs)
         .filter((id) => prs[id] && (prs[id].bestWeight > 0 || prs[id].bestVolume > 0 || prs[id].bestE1rm > 0))
         .sort((a, b) => (prs[b].bestE1rm || 0) - (prs[a].bestE1rm || 0))
         .slice(0, 4);
       const prMax = prIds.reduce((m, id) => Math.max(m, prs[id].bestE1rm || 0), 0);
-      html += '<div class="card"><h2>Recent PRs</h2>';
+      html += '<div class="card" style="box-shadow:none"><h2>Recent PRs</h2>';
       if (!prIds.length) html += '<div class="gym-empty"><strong>No PRs yet</strong><p>Finish a workout to start tracking best weight, estimated 1RM, and volume.</p></div>';
       prIds.forEach((id) => {
         const rec = prs[id];
@@ -237,10 +238,11 @@
         html += '<div class="gym-pr-row"><div><div class="name">' + esc(G.exerciseName(id, g)) + '</div><div class="meta">Best ' + rec.bestWeight + " " + wUnit() + " · e1RM " + rec.bestE1rm + " · vol " + rec.bestVolume + "</div>";
         html += '<div class="bar gym-pr-bar"><span style="width:' + pct + '%"></span></div></div>' + infoBtn(id) + "</div>";
       });
-      html += "</div>";
+      html += "</div></details>";
       html += "</div><div class=\"gym-side\">";
 
-      html += '<div class="card"><h2>Tools</h2><div class="gym-tool-grid">';
+      html += '<details class="more-block"><summary>Tools and history</summary>';
+      html += '<div class="gym-tool-grid">';
       html += '<button class="btn btn-outline" data-act="gym-view" data-view="plates">Plate calculator</button>';
       html += '<button class="btn btn-outline" data-act="gym-view" data-view="suggested">Suggested workouts</button>';
       html += '<button class="btn btn-outline" data-act="gym-view" data-view="library">Exercise library</button>';
@@ -248,18 +250,26 @@
       html += '<button class="btn btn-outline" data-act="gym-view" data-view="trends">Strength trends</button>';
       html += '<button class="btn btn-outline" data-act="gym-view" data-view="measures">Measurements</button>';
       html += '<button class="btn btn-outline" data-act="gym-view" data-view="cardio">Cardio log</button>';
+      html += '<button class="btn btn-outline" data-act="gym-view" data-view="goals">Strength goals</button>';
       html += '<button class="btn btn-outline" data-act="gym-view" data-view="bjj">BJJ plans &amp; mat</button>';
       html += '<button class="btn btn-outline" data-act="gym-view" data-view="settings">Gym settings</button>';
-      html += "</div></div>";
-
+      html += "</div>";
       const recent = (g.workouts || []).slice().sort((a, b) => (b.date + (b.endedAt || "")).localeCompare(a.date + (a.endedAt || ""))).slice(0, 5);
-      html += '<div class="card"><div class="row"><h2 style="margin:0">History</h2><button class="btn-text" data-act="gym-view" data-view="history">See all</button></div>';
+      html += '<div class="row" style="margin-top:12px"><h2 style="margin:0">History</h2><button class="btn-text" data-act="gym-view" data-view="history">See all</button></div>';
       if (!recent.length) html += '<div class="gym-empty"><strong>No workouts yet</strong><p>Start a plan session or a quick workout.</p></div>';
       recent.forEach((w) => {
         html += historyRow(w);
       });
-      html += "</div></div></div>";
+      html += "</details>";
+      html += "</div></div>";
       return html;
+    }
+
+    function renderCoach() {
+      const cui = coach();
+      const view = host.getCoachView ? host.getCoachView() : "home";
+      if (cui) return cui.render(view);
+      return top("Coach", "Coach tools are loading.");
     }
 
     function volumeCard(g, iso) {
@@ -1058,7 +1068,11 @@
       if (v === "settings") return renderSettings();
       if (v === "bjj") return renderBjj();
       if (v === "mat") return renderMatLog();
-      if (coach() && (v === "coach" || v === "coach-setup" || v === "coach-review" || v === "coach-checkin")) return coach().render(v);
+      if (coach() && (v === "coach" || v === "coach-setup" || v === "coach-review" || v === "coach-checkin")) {
+        host.setTab("coach");
+        if (host.setCoachView) host.setCoachView(v === "coach" ? "home" : v.replace("coach-", ""));
+        return coach().render(v);
+      }
       return renderHome();
     }
 
@@ -1163,6 +1177,12 @@
         host.render();
         return true;
       }
+      if (act === "goto-coach") {
+        host.setTab("coach");
+        if (host.setCoachView) host.setCoachView("home");
+        host.render();
+        return true;
+      }
       if (act === "goto-weight") {
         host.setTab("weight");
         host.render();
@@ -1174,7 +1194,14 @@
         return true;
       }
       if (act === "gym-view") {
-        setView(el.getAttribute("data-view") || "home");
+        const next = el.getAttribute("data-view") || "home";
+        if (next === "coach" || next === "coach-setup" || next === "coach-review" || next === "coach-checkin") {
+          host.setTab("coach");
+          if (host.setCoachView) host.setCoachView(next === "coach" ? "home" : next.replace("coach-", ""));
+          host.render();
+          return true;
+        }
+        setView(next);
         host.render();
         return true;
       }
@@ -2013,6 +2040,7 @@
 
     return {
       render: render,
+      renderCoach: renderCoach,
       handle: handle,
       bind: bind,
       todayCard: todayCard,

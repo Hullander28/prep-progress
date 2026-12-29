@@ -73,7 +73,9 @@ def main():
             page.wait_for_function("() => window.PPApp && window.PPGym && window.PPApp.foods().length > 0", timeout=25000)
             page.evaluate(SEED)
             page.wait_for_selector(".tabbar [data-tab='gym']")
-            assert page.locator(".tabbar [data-tab]").count() == 7
+            assert page.locator(".tabbar [data-tab]").count() == 8
+            page.wait_for_selector(".coach-home-card")
+            page.locator("details.more-block summary", has_text="Progress").click()
             page.wait_for_selector("text=Body weight")
             assert page.locator("text=Latest").first.is_visible()
             page.screenshot(path=str(SCREEN / "gym.png"), full_page=False)
@@ -90,13 +92,13 @@ def main():
             assert saved["plan"] and saved["plan"]["days"][0]["exercises"], saved["plan"]
             assert saved["settings"]["lastSport"] == "basketball"
             page.locator("[data-act='back-tab']").click()
-            page.wait_for_selector("text=Weekly plan")
+            page.wait_for_selector("text=Quick workout")
             page.locator("[data-act='gym-view'][data-view='suggested']").first.click()
             page.locator("[data-act='gym-start-suggest']").first.click()
             page.wait_for_selector(".gym-live")
             page.once("dialog", lambda dialog: dialog.accept())
             page.locator("[data-act='gym-discard']").click()
-            page.wait_for_selector("text=Weekly plan")
+            page.wait_for_selector("text=Quick workout")
 
             page.locator("[data-act='gym-view'][data-view='setup']").first.click()
             page.wait_for_selector("text=Build a plan")
@@ -109,7 +111,7 @@ def main():
             assert plan["goal"] == "strength"
 
             page.locator("[data-act='back-tab']").click()
-            page.wait_for_selector("text=Weekly plan")
+            page.wait_for_selector("[data-act='gym-start-empty'], [data-act='gym-start-planned']")
             page.locator("[data-act='gym-start-empty']").click()
             page.wait_for_selector(".gym-live")
             page.locator("[data-act='gym-add-live-ex']").click()
@@ -145,8 +147,8 @@ def main():
             page.wait_for_selector(".gym-live")
             page.once("dialog", lambda dialog: dialog.accept())
             page.locator("[data-act='gym-discard']").click()
-            page.wait_for_selector("text=Weekly plan")
-
+            page.wait_for_selector(".gym-hero")
+            page.locator("details.more-block summary", has_text="Tools and history").click()
             page.locator("[data-act='gym-view'][data-view='plates']").click()
             page.wait_for_selector("#gym-plate-target")
             page.fill("#gym-plate-target", "135")
@@ -156,13 +158,15 @@ def main():
             assert page.locator("text=per side").first.is_visible()
 
             page.locator("[data-act='back-tab']").click()
-            page.locator("[data-act='gym-view'][data-view='goals']").first.click()
+            page.locator("details.more-block summary", has_text="Tools and history").click()
+            page.locator("button.btn-outline", has_text="Strength goals").click()
             page.wait_for_selector("#gym-goal-w")
             page.fill("#gym-goal-w", "185")
             page.locator("[data-act='gym-add-goal']").click()
             page.wait_for_selector(".gym-goal")
 
             page.locator("[data-act='back-tab']").click()
+            page.locator("details.more-block summary", has_text="Tools and history").click()
             page.locator("[data-act='gym-view'][data-view='measures']").click()
             page.fill("#gym-m-waist", "34")
             page.locator("[data-act='gym-save-measure']").click()
@@ -173,9 +177,11 @@ def main():
             assert page.locator(".gym-today-card").first.is_visible()
 
             page.evaluate("() => window.PPApp.setTab('weight')")
+            page.locator("details.more-block summary").click()
             page.wait_for_selector("text=Tape measurements")
 
             page.evaluate("() => window.PPApp.setTab('plan')")
+            page.locator("details.more-block summary").click()
             page.wait_for_selector("text=Gym this week")
 
             backup = page.evaluate("() => JSON.parse(window.PPApp.backupJSON())")

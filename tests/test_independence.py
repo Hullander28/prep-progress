@@ -79,7 +79,7 @@ def walk(page):
     page.wait_for_function("() => window.PPApp.foods().length > 0", timeout=25000)
     seed(page)
     page.wait_for_selector(".tabbar")
-    for tab in ["today", "journal", "prep", "foods", "gym", "weight", "plan"]:
+    for tab in ["today", "journal", "prep", "foods", "gym", "coach", "weight", "plan"]:
         page.evaluate(f"() => window.PPApp.setTab('{tab}')")
         page.wait_for_selector(".shell")
     page.evaluate("() => window.PPApp.setTab('habits')")
@@ -92,9 +92,8 @@ def walk(page):
     page.wait_for_selector("text=Private, dated", timeout=15000)
     page.evaluate("() => window.PPApp.setTab('partners')")
     page.wait_for_selector("text=Sign in to invite a partner", timeout=15000)
-    page.evaluate("() => window.PPApp.setTab('gym')")
+    page.evaluate("() => window.PPApp.setTab('coach')")
     page.wait_for_function("() => window.PPCoachUI", timeout=15000)
-    page.evaluate("() => window.PPApp.setGymView('coach')")
     page.wait_for_selector("text=Coach", timeout=15000)
     # Offline reload of the shell after the service worker has cached it.
     page.evaluate("() => window.PPApp.flushSave && window.PPApp.flushSave()")
