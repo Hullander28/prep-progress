@@ -136,7 +136,7 @@
   let gymView = "home";
   let gymFocus = "";
   let gymPickMode = null;
-  let gymDraft = { goal: "recomp", sport: "", days: 4, equipment: "gym", q: "", muscle: "all", libEq: "all", libGoal: "all", libSport: "all", plateTarget: "", bar: "" };
+  let gymDraft = { goal: "recomp", sport: "", days: 4, equipment: "gym", q: "", muscle: "all", libEq: "all", libGoal: "all", libSport: "all", plateTarget: "", bar: "", trendEx: "bench" };
   let gymUI = null;
   let restLoop = 0;
 
@@ -1121,7 +1121,7 @@
       gymView = "home";
       return;
     }
-    if (gymView === "workout") {
+    if (gymView === "workout" || gymView === "summary") {
       gymView = "history";
       return;
     }

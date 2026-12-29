@@ -23,10 +23,14 @@ G.LIBRARY.forEach((ex) => {
   const form = G.formFor(ex.id);
   assert.ok(form.setup && form.cue && form.avoid && form.why, "form sheet for " + ex.id);
 });
-assert.ok(G.SPORTS.length >= 13, "sport list");
+assert.ok(G.SPORTS.length >= 14, "sport list");
+assert.ok(G.sportById("bjj"));
 assert.ok(G.findExercise("w-step-up"));
 assert.ok(G.findExercise("pallof"));
 assert.ok(G.findExercise("dead-hang"));
+assert.ok(G.findExercise("towel-pullup"));
+assert.ok(G.findExercise("tgu"));
+assert.ok(G.findExercise("hollow"));
 const benchForm = G.formFor("bench");
 assert.ok(benchForm.cue && benchForm.secondary.indexOf("Triceps") >= 0);
 
@@ -210,5 +214,62 @@ assert.strictEqual(streak.current, 1);
 
 const swapped = G.swapExercise(again.activeWorkout, again.activeWorkout.exercises[0].id, "db-bench", again);
 assert.strictEqual(swapped.exercises[0].exerciseId, "db-bench");
+
+const bjj = G.suggestedWorkouts({ goal: "athletic", sport: "bjj", equipment: "gym" });
+assert.strictEqual(bjj.length, 3);
+assert.ok(bjj[0].name.indexOf("Grip") >= 0);
+assert.ok(bjj.some((s) => s.exercises.some((ex) => ["towel-pullup", "dead-hang", "farmer", "tgu", "hollow"].indexOf(ex.exerciseId) >= 0)));
+const bjjLib = G.libraryFiltered({ sport: "bjj" });
+assert.ok(bjjLib.some((x) => x.id === "towel-pullup"));
+assert.ok(bjjLib.every((x) => (x.sports || []).indexOf("bjj") >= 0));
+
+const ramp = G.warmupRamp(135, "us", 45);
+assert.ok(ramp.length >= 2);
+assert.ok(ramp.every((s) => s.warmup));
+assert.strictEqual(ramp[0].weight, 45);
+
+let warmGym = G.emptyGym();
+warmGym.workouts = [{
+  id: "w-warm",
+  date: "2026-12-29",
+  startedAt: "2026-12-29T12:00:00.000Z",
+  endedAt: "2026-12-29T12:40:00.000Z",
+  exercises: [{
+    exerciseId: "bench",
+    sets: [
+      { weight: 45, reps: 8, done: true, warmup: true },
+      { weight: 135, reps: 5, done: true },
+    ],
+  }],
+}];
+const warmPrs = G.computePrs(warmGym);
+assert.strictEqual(warmPrs.bench.bestWeight, 135);
+assert.strictEqual(G.workoutVolume(warmGym.workouts[0]), 675);
+assert.strictEqual(G.workingSetCount(warmGym.workouts[0]), 1);
+
+const vol = G.weeklyVolume(warmGym, "2026-12-29");
+const chest = vol.find((r) => r.id === "chest");
+assert.ok(chest && chest.sets === 1, JSON.stringify(vol));
+assert.strictEqual(chest.status, "light");
+
+const series = G.strengthSeries(warmGym, "bench");
+assert.strictEqual(series.length, 1);
+assert.strictEqual(series[0].topWeight, 135);
+assert.ok(series[0].e1rm >= 135);
+
+const paired = [{ exerciseId: "bench" }, { exerciseId: "bb-row" }];
+G.pairSuperset(paired, 0);
+assert.ok(paired[0].supersetId && paired[0].supersetId === paired[1].supersetId);
+G.clearSuperset(paired, 0);
+assert.ok(!paired[0].supersetId && !paired[1].supersetId);
+
+const summary = G.workoutSummary(warmGym, warmGym.workouts[0]);
+assert.strictEqual(summary.durationMin, 40);
+assert.strictEqual(summary.workingSets, 1);
+assert.strictEqual(summary.volume, 675);
+
+const migrated = G.migrateGym({ workouts: [], settings: { lastSport: "bjj" } });
+assert.strictEqual(migrated.settings.lastSport, "bjj");
+assert.strictEqual(migrated.settings.wakeLock, true);
 
 console.log("test_gym.js ok", { library: G.LIBRARY.length, planDays: plan.days.length });

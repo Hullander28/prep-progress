@@ -125,6 +125,8 @@ def run_flow(page, label):
     page.locator("[data-act='gym-view'][data-view='suggested']").first.click()
     page.wait_for_selector("text=Suggested")
     page.locator("[data-act='gym-draft'][data-k='goal'][data-v='athletic']").click()
+    page.locator("[data-act='gym-draft'][data-k='sport'][data-v='bjj']").click()
+    page.wait_for_selector("text=Grip & Base Strength")
     page.locator("[data-act='gym-draft'][data-k='sport'][data-v='hunting']").click()
     page.wait_for_selector("text=Ruck legs")
     page.wait_for_selector("text=Targets:")
@@ -240,7 +242,11 @@ def run_flow(page, label):
             btn.click()
             if page.locator("#gym-rest-banner").count():
                 page.locator("[data-act='gym-rest-stop']").first.click()
+    page.locator("[data-act='gym-warmup']").first.click()
+    page.wait_for_selector(".gym-set.warmup")
     page.locator("[data-act='gym-finish']").click()
+    page.wait_for_selector("text=Workout summary")
+    page.locator("[data-act='gym-view'][data-view='history']").click()
     page.wait_for_selector("text=History")
     state = page.evaluate("() => window.PPApp.getState().gym")
     assert state["workouts"], state
@@ -278,6 +284,8 @@ def run_flow(page, label):
     page.locator("[data-act='gym-calc-plates']").click()
     page.wait_for_selector("text=Closest load")
 
+    page.evaluate("() => window.PPApp.setGymView('trends')")
+    page.wait_for_selector("text=Strength trends")
     page.evaluate("() => window.PPApp.setGymView('goals')")
     page.select_option("#gym-goal-ex", "bench")
     page.fill("#gym-goal-w", "225")
@@ -350,7 +358,7 @@ def check_sw():
     ]
     missing = [n for n in needed if n not in SW]
     assert not missing, missing
-    assert "pp-v17-" in SW
+    assert "pp-v18-" in SW
 
 
 def main():
@@ -399,6 +407,7 @@ def main():
                     tab_ok(page, f"{name}-{theme}")
                     page.evaluate("() => window.PPApp.setTab('gym')")
                     page.wait_for_selector("text=Body weight")
+                    page.wait_for_selector("text=This week")
                     page.locator("[data-act='gym-view'][data-view='suggested']").first.click()
                     page.wait_for_selector("text=Suggested")
                     page.locator("[data-act='gym-draft'][data-k='sport'][data-v='tennis']").click()

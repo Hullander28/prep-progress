@@ -176,6 +176,7 @@
       }
       html += '<p class="tiny muted" style="margin:10px 0 0">Gym streak ' + streak.current + " · best " + streak.best + " · " + streak.sessions + " sessions logged</p>";
       html += "</div>";
+      html += volumeCard(g, iso);
 
       html += '<div class="card"><div class="row"><h2 style="margin:0">Weekly plan</h2>';
       html += '<button class="btn-text" data-act="gym-view" data-view="setup">' + (g.plan ? "Change" : "Create") + "</button></div>";
@@ -221,6 +222,7 @@
       html += '<button class="btn btn-outline" data-act="gym-view" data-view="suggested">Suggested workouts</button>';
       html += '<button class="btn btn-outline" data-act="gym-view" data-view="library">Exercise library</button>';
       html += '<button class="btn btn-outline" data-act="gym-view" data-view="history">Workout history</button>';
+      html += '<button class="btn btn-outline" data-act="gym-view" data-view="trends">Strength trends</button>';
       html += '<button class="btn btn-outline" data-act="gym-view" data-view="measures">Measurements</button>';
       html += '<button class="btn btn-outline" data-act="gym-view" data-view="cardio">Cardio log</button>';
       html += '<button class="btn btn-outline" data-act="gym-view" data-view="settings">Gym settings</button>';
@@ -233,6 +235,95 @@
         html += historyRow(w);
       });
       html += "</div></div></div>";
+      return html;
+    }
+
+    function volumeCard(g, iso) {
+      const rows = G.weeklyVolume(g, iso);
+      let html = '<div class="card gym-volume-card"><div class="row"><h2 style="margin:0">This week’s volume</h2><span class="tiny muted">Last 7 days</span></div>';
+      html += '<p class="hint" style="margin-top:4px">Working sets only. Warm-ups stay out of the count.</p>';
+      rows.forEach((row) => {
+        const pct = Math.min(100, Math.round((row.sets / 16) * 100));
+        html += '<div class="gym-vol-row"><div class="gym-vol-top"><span class="name">' + esc(row.label) + '</span><span class="tiny muted">' + row.sets + " sets · " + esc(row.statusLabel) + "</span></div>";
+        html += '<div class="bar gym-vol-bar ' + esc(row.status) + '"><span style="width:' + pct + '%"></span></div></div>';
+      });
+      html += "</div>";
+      return html;
+    }
+
+    function trendChart(points, field, label) {
+      const pts = (points || []).filter((p) => Number(p[field]) > 0);
+      if (pts.length < 2) return '<p class="soft">Log this lift twice to draw a ' + esc(label) + " trend.</p>";
+      const w = 360, h = 140, pad = 24;
+      const vals = pts.map((x) => Number(x[field]));
+      let min = Math.min.apply(null, vals);
+      let max = Math.max.apply(null, vals);
+      const span = Math.max(1, max - min);
+      min -= span * 0.15;
+      max += span * 0.15;
+      const xAt = (i) => pad + (i * (w - pad * 2)) / (pts.length - 1);
+      const yAt = (v) => 12 + (1 - (v - min) / (max - min)) * (h - 28);
+      let d = "";
+      pts.forEach((pt, i) => {
+        d += (i ? "L" : "M") + xAt(i).toFixed(1) + " " + yAt(pt[field]).toFixed(1) + " ";
+      });
+      return '<svg class="chart" viewBox="0 0 ' + w + " " + h + '" role="img" aria-label="' + esc(label) + ' trend"><path d="' + d + '" fill="none" stroke="var(--accent)" stroke-width="2.4"/></svg>';
+    }
+
+    function renderTrends() {
+      const g = gym();
+      const draft = host.getGymDraft();
+      const logged = G.loggedExerciseIds(g);
+      const ids = [];
+      G.KEY_LIFTS.forEach((k) => {
+        if (ids.indexOf(k.id) < 0) ids.push(k.id);
+      });
+      logged.forEach((id) => {
+        if (ids.indexOf(id) < 0) ids.push(id);
+      });
+      const current = draft.trendEx && ids.indexOf(draft.trendEx) >= 0 ? draft.trendEx : ids[0] || "bench";
+      const series = G.strengthSeries(g, current);
+      let html = top("Strength trends", "Estimated 1RM and top weight over time.");
+      html += '<div class="card"><label class="field">Lift<select id="gym-trend-ex">';
+      ids.forEach((id) => {
+        html += '<option value="' + esc(id) + '"' + (id === current ? " selected" : "") + ">" + esc(G.exerciseName(id, g)) + "</option>";
+      });
+      html += "</select></label>";
+      html += "<h2>Estimated 1RM</h2>" + trendChart(series, "e1rm", "estimated 1RM");
+      html += "<h2>Top weight</h2>" + trendChart(series, "topWeight", "top weight");
+      if (series.length) {
+        const last = series[series.length - 1];
+        html += '<p class="tiny muted">Latest: ' + last.topWeight + " " + wUnit() + " · e1RM " + last.e1rm + " · " + host.prettyDate(last.date) + "</p>";
+      }
+      html += "</div>";
+      return html;
+    }
+
+    function renderSummary() {
+      const g = gym();
+      const id = host.getGymFocus();
+      const w = (g.workouts || []).find((x) => x.id === id) || (g.workouts || []).slice(-1)[0];
+      if (!w) return renderHistory();
+      const sum = G.workoutSummary(g, w);
+      let html = top("Workout summary", sum.name);
+      html += '<div class="card gym-summary-card">';
+      html += '<div class="stat-grid">';
+      html += '<div class="stat"><div class="lbl">Duration</div><div class="val">' + sum.durationMin + ' <span class="tiny muted">min</span></div></div>';
+      html += '<div class="stat"><div class="lbl">Volume</div><div class="val">' + sum.volume + ' <span class="tiny muted">' + wUnit() + "</span></div></div>";
+      html += '<div class="stat"><div class="lbl">Working sets</div><div class="val">' + sum.workingSets + "</div></div>";
+      html += '<div class="stat"><div class="lbl">Streak</div><div class="val">' + sum.streak + "</div></div>";
+      html += "</div>";
+      if ((sum.prs || []).length) {
+        html += "<h2>PRs this session</h2>";
+        sum.prs.forEach((hit) => {
+          html += '<p class="soft" style="margin:4px 0">' + esc(G.exerciseName(hit.exerciseId, g)) + " · " + hit.kinds.join(", ") + "</p>";
+        });
+      } else {
+        html += '<p class="soft">No new PRs this session. The work still counts.</p>';
+      }
+      html += '<button class="btn btn-primary btn-block" data-act="gym-view" data-view="history">See history</button>';
+      html += '<button class="btn btn-ghost btn-block" data-act="gym-view" data-view="trends">Strength trends</button>';
+      html += "</div>";
       return html;
     }
 
@@ -431,7 +522,9 @@
           html += '<label>Max<input type="number" inputmode="numeric" class="gym-pex" data-day="' + di + '" data-ex="' + ei + '" data-f="repsMax" value="' + esc(ex.repsMax) + '"></label>';
           html += '<label>Rest<input type="number" inputmode="numeric" class="gym-pex" data-day="' + di + '" data-ex="' + ei + '" data-f="restSec" value="' + esc(ex.restSec) + '"></label>';
           html += "</div>";
+          if (ex.supersetId) html += '<span class="pill gym-ss-badge">Superset</span>';
           html += '<div class="btn-row"><button class="btn btn-ghost" data-act="gym-swap-plan" data-day="' + di + '" data-ex="' + ei + '">Swap</button>';
+          html += '<button class="btn btn-ghost" data-act="gym-ss-plan" data-day="' + di + '" data-ex="' + ei + '">' + (ex.supersetId ? "Unlink superset" : "Superset with next") + "</button>";
           html += '<button class="btn btn-danger" data-act="gym-del-plan-ex" data-day="' + di + '" data-ex="' + ei + '">Remove</button></div></div>';
         });
         html += '<button class="btn btn-outline btn-block" data-act="gym-add-plan-ex" data-day="' + di + '">Add exercise</button></div>';
@@ -454,17 +547,17 @@
         const e1 = bestE1(ex);
         const hits = G.sessionPrHits(g, w).find((h) => h.exerciseId === ex.exerciseId);
         const nudge = G.overloadNudge(ex, ex.plan, units());
-        html += '<div class="card gym-ex-card">';
+        html += '<div class="card gym-ex-card' + (ex.supersetId ? " gym-superset" : "") + '">';
         html += '<div class="row"><h2 style="margin:0">' + esc(ex.name || G.exerciseName(ex.exerciseId, g)) + "</h2>";
-        html += '<div class="gym-ex-actions">' + (hits ? '<span class="pill gym-pr-badge">PR</span>' : "") + infoBtn(ex.exerciseId) + "</div>";
+        html += '<div class="gym-ex-actions">' + (ex.supersetId ? '<span class="pill gym-ss-badge">Superset</span>' : "") + (hits ? '<span class="pill gym-pr-badge">PR</span>' : "") + infoBtn(ex.exerciseId) + "</div>";
         html += "</div>";
         if (ex.plan) html += '<p class="tiny muted">' + ex.plan.sets + " × " + ex.plan.repsMin + "–" + ex.plan.repsMax + " · rest " + ex.plan.restSec + "s</p>";
         if (last) html += '<p class="tiny muted">Last time: ' + lastSummary(last.block, unit) + "</p>";
         if (ex.notes) html += '<p class="note sage" style="margin-top:8px">' + esc(ex.notes) + "</p>";
         html += '<div class="gym-set-head"><span>Set</span><span>' + unit + '</span><span>Reps</span><span></span></div>';
         (ex.sets || []).forEach((set, si) => {
-          html += '<div class="gym-set' + (set.done ? " done" : "") + '">';
-          html += '<div class="gym-set-n">' + (si + 1) + "</div>";
+          html += '<div class="gym-set' + (set.done ? " done" : "") + (set.warmup ? " warmup" : "") + '">';
+          html += '<div class="gym-set-n">' + (set.warmup ? "W" : workingIndex(ex, si)) + "</div>";
           html += '<input class="gym-set-w" data-ex="' + ei + '" data-set="' + si + '" type="number" inputmode="decimal" value="' + esc(set.weight) + '" aria-label="Weight set ' + (si + 1) + '">';
           html += '<input class="gym-set-r" data-ex="' + ei + '" data-set="' + si + '" type="number" inputmode="numeric" value="' + esc(set.reps) + '" aria-label="Reps set ' + (si + 1) + '">';
           html += '<button type="button" class="gym-check' + (set.done ? " on" : "") + '" data-act="gym-toggle-set" data-ex="' + ei + '" data-set="' + si + '" aria-label="Complete set ' + (si + 1) + '">' + (set.done ? "✓" : "") + "</button>";
@@ -478,7 +571,11 @@
         if (nudge) html += '<div class="note sage">' + esc(nudge.message) + "</div>";
         html += '<div class="btn-row" style="margin-top:8px">';
         html += '<button class="btn btn-ghost" data-act="gym-add-set" data-ex="' + ei + '">Add set</button>';
+        html += '<button class="btn btn-ghost" data-act="gym-warmup" data-ex="' + ei + '">Warm-up sets</button>';
         html += '<button class="btn btn-ghost" data-act="gym-swap-live" data-ex="' + ei + '">Swap</button>';
+        html += "</div>";
+        html += '<div class="btn-row" style="margin-top:8px">';
+        html += '<button class="btn btn-ghost" data-act="gym-ss-live" data-ex="' + ei + '">' + (ex.supersetId ? "Unlink superset" : "Superset with next") + "</button>";
         html += "</div>";
         html += '<label class="field" style="margin-top:8px">Note for next time<input class="gym-ex-note" data-ex="' + ei + '" value="' + esc(ex.notes || "") + '" placeholder="Seat pin 4, left shoulder tight…"></label>';
         html += '<button class="btn-text" data-act="gym-del-live-ex" data-ex="' + ei + '">Remove exercise</button>';
@@ -494,21 +591,30 @@
       html += '<div class="btn-row" style="margin:12px 0 8px"><button class="btn btn-ghost" data-act="gym-discard">Discard</button>';
       html += '<button class="btn btn-primary" data-act="gym-finish">Finish workout</button></div>';
       html += restControls();
+      html += '<label class="gym-toggle" style="margin-top:10px"><input type="checkbox" id="gym-wake-live"' + (g.settings.wakeLock !== false ? " checked" : "") + "> Keep screen awake</label>";
       html += "</div>";
       return html;
+    }
+
+    function workingIndex(ex, si) {
+      let n = 0;
+      for (let i = 0; i <= si; i++) {
+        if (!(ex.sets[i] && ex.sets[i].warmup)) n += 1;
+      }
+      return n;
     }
 
     function bestE1(ex) {
       let best = 0;
       (ex.sets || []).forEach((s) => {
-        if (!s.done) return;
+        if (!s.done || s.warmup) return;
         best = Math.max(best, G.epley1rm(s.weight, s.reps));
       });
       return best || "";
     }
     function lastSummary(block, unit) {
       return (block.sets || [])
-        .filter((s) => s.done)
+        .filter((s) => s.done && !s.warmup)
         .map((s) => (s.weight || 0) + unit + "×" + (s.reps || 0))
         .join(", ");
     }
@@ -788,6 +894,7 @@
       html += '<label class="gym-toggle"><input type="checkbox" id="gym-rest-sound"' + (s.restSound !== false ? " checked" : "") + "> Chime when rest ends</label>";
       html += '<label class="gym-toggle"><input type="checkbox" id="gym-rest-vib"' + (s.restVibrate !== false ? " checked" : "") + "> Vibrate when rest ends</label>";
       html += '<label class="field">Default bar (' + wUnit() + ')<input id="gym-bar" type="number" inputmode="decimal" value="' + esc(barWeight()) + '"></label>';
+      html += '<label class="gym-toggle"><input type="checkbox" id="gym-wake-set"' + (s.wakeLock !== false ? " checked" : "") + "> Keep screen awake during workouts</label>";
       html += '<button class="btn btn-primary btn-block" data-act="gym-save-settings">Save settings</button></div>';
       html += '<div class="card"><h2>Training-day macros</h2>';
       html += '<p class="hint" style="margin-top:0">Off by default. When on, Today uses these extras on days you train or have a session scheduled.</p>';
@@ -841,6 +948,8 @@
       if (v === "live") return renderLive();
       if (v === "history") return renderHistory();
       if (v === "workout") return renderWorkout();
+      if (v === "summary") return renderSummary();
+      if (v === "trends") return renderTrends();
       if (v === "library") return renderLibrary();
       if (v === "goals") return renderGoals();
       if (v === "measures") return renderMeasures();
@@ -1102,9 +1211,46 @@
         readLiveInputs();
         const ex = g.activeWorkout && g.activeWorkout.exercises[Number(el.getAttribute("data-ex"))];
         if (ex) {
-          const prev = ex.sets[ex.sets.length - 1] || { weight: "", reps: "" };
+          const working = (ex.sets || []).filter((s) => !s.warmup);
+          const prev = working[working.length - 1] || ex.sets[ex.sets.length - 1] || { weight: "", reps: "" };
           ex.sets.push({ weight: prev.weight, reps: prev.reps, done: false });
         }
+        save();
+        host.render();
+        return true;
+      }
+      if (act === "gym-warmup") {
+        readLiveInputs();
+        const ex = g.activeWorkout && g.activeWorkout.exercises[Number(el.getAttribute("data-ex"))];
+        if (ex) G.addWarmupSets(ex, units(), barWeight());
+        save();
+        host.toast("Warm-up sets added.");
+        host.render();
+        return true;
+      }
+      if (act === "gym-ss-live") {
+        readLiveInputs();
+        const i = Number(el.getAttribute("data-ex"));
+        const list = g.activeWorkout && g.activeWorkout.exercises;
+        if (!list || !list[i]) return true;
+        if (list[i].supersetId) G.clearSuperset(list, i);
+        else if (!list[i + 1]) {
+          host.toast("Add another exercise below to make a superset.");
+          return true;
+        } else G.pairSuperset(list, i);
+        save();
+        host.render();
+        return true;
+      }
+      if (act === "gym-ss-plan") {
+        const d = g.plan && g.plan.days[Number(el.getAttribute("data-day"))];
+        const i = Number(el.getAttribute("data-ex"));
+        if (!d || !d.exercises[i]) return true;
+        if (d.exercises[i].supersetId) G.clearSuperset(d.exercises, i);
+        else if (!d.exercises[i + 1]) {
+          host.toast("Add another exercise below to make a superset.");
+          return true;
+        } else G.pairSuperset(d.exercises, i);
         save();
         host.render();
         return true;
@@ -1299,10 +1445,12 @@
         const result = G.finishWorkout(g, g.activeWorkout);
         host.getState().gym = result.gym;
         save();
-        setView("history");
+        host.setGymFocus(result.workout.id);
+        setView("summary");
         const prn = (result.prs || []).length;
         host.toast(prn ? "Workout saved · " + prn + " PR" + (prn === 1 ? "" : "s") : "Workout saved.");
         stopRestLoop();
+        releaseWakeLock();
         host.render();
         return true;
       }
@@ -1311,6 +1459,7 @@
         g.activeWorkout = null;
         g.rest = null;
         stopRestLoop();
+        releaseWakeLock();
         save();
         setView("home");
         host.render();
@@ -1478,6 +1627,8 @@
         if (sound) g.settings.restSound = !!sound.checked;
         if (vib) g.settings.restVibrate = !!vib.checked;
         if (bar && bar.value !== "") g.settings.barWeight = Number(bar.value);
+        const wake = document.getElementById("gym-wake-set");
+        if (wake) g.settings.wakeLock = !!wake.checked;
         const on = document.getElementById("gym-bump-on");
         g.settings.trainingBump = {
           enabled: !!(on && on.checked),
@@ -1544,7 +1695,61 @@
       return false;
     }
 
+    let wakeLock = null;
+    let wakeBound = false;
+
+    function releaseWakeLock() {
+      if (wakeLock && wakeLock.release) {
+        try { wakeLock.release(); } catch (err) {}
+      }
+      wakeLock = null;
+    }
+
+    function syncWakeLock() {
+      const g = gym();
+      const want = g.settings.wakeLock !== false && !!(g.activeWorkout || g.rest);
+      if (!want) {
+        releaseWakeLock();
+        return;
+      }
+      if (!navigator.wakeLock || !navigator.wakeLock.request) return;
+      if (wakeLock) return;
+      navigator.wakeLock.request("screen").then((lock) => {
+        wakeLock = lock;
+        if (lock && lock.addEventListener) {
+          lock.addEventListener("release", () => {
+            if (wakeLock === lock) wakeLock = null;
+          });
+        }
+      }).catch(() => {});
+    }
+
+    function bindWakeLock() {
+      if (wakeBound) return;
+      wakeBound = true;
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") syncWakeLock();
+      });
+    }
+
     function bind() {
+      bindWakeLock();
+      syncWakeLock();
+      const wakeLive = document.getElementById("gym-wake-live");
+      if (wakeLive) {
+        wakeLive.addEventListener("change", () => {
+          gym().settings.wakeLock = !!wakeLive.checked;
+          save();
+          syncWakeLock();
+        });
+      }
+      const trend = document.getElementById("gym-trend-ex");
+      if (trend) {
+        trend.addEventListener("change", () => {
+          host.getGymDraft().trendEx = trend.value;
+          host.render();
+        });
+      }
       const q = document.getElementById("gym-lib-q");
       if (q) {
         q.addEventListener("input", () => {
@@ -1588,6 +1793,7 @@
       renderSwapSheet: renderSwapSheet,
       renderFormSheet: renderFormSheet,
       readLiveInputs: readLiveInputs,
+      syncWakeLock: syncWakeLock,
     };
   }
 

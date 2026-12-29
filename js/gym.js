@@ -25,6 +25,7 @@
     { id: "tennis", label: "Tennis / Pickleball", hint: "Lateral footwork, shoulder and elbow resilience, rotational core, and stamina." },
     { id: "running", label: "Running / Endurance", hint: "Single-leg strength, calf and Achilles durability, hip stability, and core." },
     { id: "combat", label: "Boxing / MMA", hint: "Rotational snap, neck, core and grip endurance, plus conditioning intervals." },
+    { id: "bjj", label: "Jiu-Jitsu (BJJ)", hint: "Gi grip endurance, bridging and guard strength, scramble power, and neck durability." },
     { id: "swimming", label: "Swimming", hint: "Lat and pull power, shoulder stability, and streamline core strength." },
     { id: "cycling", label: "Cycling", hint: "Quad and glute endurance, posterior-chain balance, and lower-back stability." },
     { id: "climbing", label: "Climbing / Grip", hint: "Pulling strength, forearm and grip endurance, lock-off, and core tension." },
@@ -185,6 +186,15 @@
     ["rev-lunge", "Reverse Lunge", "Quads", "bodyweight", "lunge", "compound"],
     ["sl-squat", "Single-Leg Squat", "Quads", "bodyweight", "squat", "compound"],
     ["scap-pull", "Scapular Pull-Up", "Back", "bodyweight", "v-pull", "isolation"],
+
+    ["towel-pullup", "Towel Pull-Up", "Back", "bodyweight", "v-pull", "compound"],
+    ["hollow", "Hollow Body Hold", "Core", "bodyweight", "core", "isolation"],
+    ["bridge-hold", "Glute Bridge Hold", "Glutes", "bodyweight", "glute", "isolation"],
+    ["tgu", "Turkish Get-Up", "Full body", "kettlebell", "carry", "compound"],
+    ["zercher", "Zercher Squat", "Quads", "barbell", "squat", "compound"],
+    ["neck-4way", "4-Way Neck Isometrics", "Full body", "bodyweight", "core", "isolation"],
+    ["hip-escape", "Hip Escape", "Core", "bodyweight", "core", "isolation"],
+    ["sprawl", "Sprawl", "Full body", "bodyweight", "conditioning", "compound"],
   ];
 
   /* setup, cue, avoid, secondary muscles */
@@ -305,6 +315,14 @@
     "rev-lunge": ["Stand tall, step one foot back into a long stance.", "Drop the back knee, then drive through the front heel.", "Don't slam the back knee or lean onto the toes.", ["Glutes"]],
     "sl-squat": ["Stand on one leg, the other reaching slightly forward.", "Sit the hips back and down as far as you can control.", "Don't let the knee cave or the heel lift.", ["Glutes"]],
     "scap-pull": ["Hang from a bar with the arms straight.", "Pull the shoulder blades down without bending the elbows.", "Don't kip or shrug into the hang.", []],
+    "towel-pullup": ["Drape a towel over the bar and grip both ends, or hang from a thick towel.", "Pull the chest toward the hands and lower to a long hang.", "Don't swing or let the towel slip into a half grip.", ["Biceps", "Core"]],
+    hollow: ["Lie on your back, press the lower back down, arms and legs long.", "Lift the shoulders and legs a few inches and hold a tight banana shape.", "Don't let the ribs flare or the lower back arch off the floor.", []],
+    "bridge-hold": ["Lie on your back, feet flat, knees bent, ribs down.", "Drive the hips up and hold a straight line from knees to shoulders.", "Don't over-arch the lower back or push through the toes.", ["Hamstrings"]],
+    tgu: ["Lie on your back, bell locked out over the shoulder, same-side knee bent.", "Roll to the elbow, post the hand, sweep the leg through, then stand tall.", "Don't rush the stand or let the bell drift off the shoulder line.", ["Shoulders", "Core"]],
+    zercher: ["Hold the bar in the crooks of the elbows, hands together, chest tall.", "Squat between the hips and keep the elbows up as you stand.", "Don't let the upper back round or the elbows drop.", ["Glutes", "Core"]],
+    "neck-4way": ["Stand or sit tall, palm on the forehead, back of the head, then each side.", "Press gently and resist without letting the head move.", "Don't jerk the neck or crank into a painful range.", ["Core"]],
+    "hip-escape": ["Lie on your back, knees bent, hands framing in front of the chest.", "Turn to one hip, shrimp the hips away, then recover the knee.", "Don't flatten out or let the knees collapse together.", ["Glutes"]],
+    sprawl: ["Start standing, then kick the legs back and drop the hips toward the floor.", "Pop back to your feet with the chest up and hips under you.", "Don't sag the lower back or land with locked knees.", ["Quads", "Core"]],
   };
 
   /* goals, sports, why — every library lift gets a short coaching note. */
@@ -330,7 +348,7 @@
     chinup: { goals: ["strength", "bulk", "athletic"], sports: ["climbing", "tactical"], why: "A pull-up variation that also loads the biceps and grip." },
     "lat-pulldown": { goals: ["bulk", "recomp"], sports: ["swimming", "climbing"], why: "Builds lat strength when you cannot yet do many pull-ups." },
     "inverted-row": { goals: ["cut", "recomp", "athletic"], sports: ["climbing", "tactical"], why: "Horizontal bodyweight pulling that trains the upper back without a gym." },
-    "face-pull": { goals: ["recomp", "athletic", "cut"], sports: ["baseball", "golf", "tennis", "swimming", "mobility"], why: "Trains the rear delts and rotator cuff so shoulders stay healthy through rotation." },
+    "face-pull": { goals: ["recomp", "athletic", "cut"], sports: ["baseball", "golf", "tennis", "swimming", "mobility", "bjj"], why: "Trains the rear delts and rotator cuff so shoulders stay healthy through posting, framing, and rotation." },
     "db-shrug": { goals: ["bulk", "strength"], sports: ["hunting", "tactical", "climbing"], why: "Upper-trap strength for carries, shrugs under a pack, and hanging on." },
     superman: { goals: ["cut", "recomp", "athletic"], sports: ["running", "cycling", "mobility"], why: "Wakes up the spinal erectors and glutes that keep the torso stacked." },
     "good-morning": { goals: ["strength", "bulk"], sports: ["football", "baseball", "golf"], why: "A loaded hinge that teaches hip strength without a heavy deadlift setup." },
@@ -368,11 +386,11 @@
     "leg-curl": { goals: ["bulk", "recomp"], sports: ["running", "football"], why: "Direct hamstring work that supports sprinting and knee health." },
     nordic: { goals: ["athletic", "strength"], sports: ["football", "running", "baseball"], why: "Eccentric hamstring strength that helps sprinting and cutting resilience." },
     "sl-rdl": { goals: ["athletic", "recomp", "cut"], sports: ["running", "golf", "hunting", "tennis"], why: "Single-leg hinging for balance, hamstrings, and a stable pelvis." },
-    "hip-thrust": { goals: ["bulk", "strength", "athletic"], sports: ["football", "running", "golf"], why: "Heavy glute drive for sprinting, jumping, and a powerful hip turn." },
-    "glute-bridge": { goals: ["cut", "recomp", "athletic"], sports: ["running", "mobility", "cycling"], why: "Low-equipment glute work that supports the lower back and stride." },
+    "hip-thrust": { goals: ["bulk", "strength", "athletic"], sports: ["football", "running", "golf", "bjj"], why: "Heavy glute drive for sprinting, jumping, bridging, and a powerful hip turn." },
+    "glute-bridge": { goals: ["cut", "recomp", "athletic"], sports: ["running", "mobility", "cycling", "bjj"], why: "Low-equipment glute work that supports bridging, the lower back, and stride." },
     "db-hip-thrust": { goals: ["bulk", "recomp", "athletic"], sports: ["running", "golf"], why: "Glute loading you can do with one dumbbell at home or in a hotel gym." },
     "cable-kick": { goals: ["bulk", "recomp"], sports: ["running"], why: "Isolates the glute through hip extension." },
-    "kb-swing": { goals: ["athletic", "cut", "recomp"], sports: ["golf", "baseball", "combat", "tactical"], why: "Hip-snap power that carries over to swings, throws, and conditioning." },
+    "kb-swing": { goals: ["athletic", "cut", "recomp"], sports: ["golf", "baseball", "combat", "tactical", "bjj"], why: "Hip-snap power that carries over to swings, throws, sprawls, and conditioning." },
     "calf-raise": { goals: ["bulk", "athletic"], sports: ["running", "basketball", "hunting"], why: "Calf strength for push-off, jumping, and miles on uneven ground." },
     "db-calf": { goals: ["bulk", "athletic"], sports: ["running", "hunting"], why: "Loaded calf raises when you do not have a machine." },
     "bw-calf": { goals: ["cut", "athletic"], sports: ["running", "basketball"], why: "Daily calf work for Achilles and ankle durability." },
@@ -385,7 +403,7 @@
     "side-plank": { goals: ["athletic", "cut", "recomp"], sports: ["running", "tennis", "golf", "hunting"], why: "Lateral core strength that keeps the hips from dropping on one leg." },
     pallof: { goals: ["athletic", "recomp", "cut"], sports: ["golf", "baseball", "tennis", "combat"], why: "Anti-rotation core work so the torso can resist being twisted." },
     "russian-twist": { goals: ["cut", "athletic"], sports: ["golf", "baseball", "combat"], why: "Rotational core endurance for swinging and striking." },
-    farmer: { goals: ["athletic", "strength", "cut"], sports: ["hunting", "tactical", "climbing", "football"], why: "Loaded carries that build grip, traps, and work capacity." },
+    farmer: { goals: ["athletic", "strength", "cut"], sports: ["hunting", "tactical", "climbing", "football", "bjj"], why: "Loaded carries that build grip, traps, and work capacity." },
     burpee: { goals: ["cut", "athletic"], sports: ["tactical", "combat", "football"], why: "Full-body conditioning that spikes the heart rate with no equipment." },
     mountain: { goals: ["cut", "athletic"], sports: ["combat", "tactical"], why: "Fast core and conditioning work in a plank." },
     "kb-clean": { goals: ["athletic", "strength"], sports: ["football", "combat", "tactical"], why: "Explosive hip and upper-back power in one movement." },
@@ -405,8 +423,8 @@
     "ext-rot": { goals: ["athletic", "recomp"], sports: ["baseball", "tennis", "swimming", "golf", "mobility"], why: "Rotator-cuff strength that keeps the shoulder durable through throwing and serving." },
     "sled-push": { goals: ["athletic", "cut", "strength"], sports: ["football", "tactical", "combat"], why: "Horizontal drive and work capacity with easy recovery on the joints." },
     "sled-pull": { goals: ["athletic", "strength"], sports: ["football", "tactical"], why: "Posterior-chain pulling that builds the backside without spinal loading." },
-    copenhagen: { goals: ["athletic", "recomp"], sports: ["football", "tennis", "running"], why: "Adductor and lateral-core strength that supports cutting and groin health." },
-    "dead-hang": { goals: ["athletic", "strength"], sports: ["climbing", "tactical", "swimming"], why: "Grip and shoulder hanging endurance for climbing and bar work." },
+    copenhagen: { goals: ["athletic", "recomp"], sports: ["football", "tennis", "running", "bjj"], why: "Adductor and lateral-core strength that supports cutting, groin health, and closed-guard squeezes." },
+    "dead-hang": { goals: ["athletic", "strength"], sports: ["climbing", "tactical", "swimming", "bjj"], why: "Grip and shoulder hanging endurance for climbing, bar work, and gi grips." },
     "incline-walk": { goals: ["cut", "athletic"], sports: ["hunting", "running"], why: "Steady incline cardio that mimics hills without the pounding of running." },
     "lat-bound": { goals: ["athletic"], sports: ["basketball", "tennis", "football"], why: "Lateral power and landing control for cuts and court sports." },
     "sl-hop": { goals: ["athletic"], sports: ["basketball", "running", "tennis"], why: "Single-leg stiffness and landing mechanics." },
@@ -418,13 +436,21 @@
     "open-book": { goals: ["athletic", "recomp"], sports: ["golf", "baseball", "mobility", "tennis"], why: "Thoracic rotation so the upper back can turn instead of the lower back." },
     worlds: { goals: ["athletic", "cut"], sports: ["mobility", "golf", "hunting"], why: "A moving warm-up that opens the hips, T-spine, and hamstrings together." },
     "wrist-curl": { goals: ["bulk", "strength"], sports: ["climbing", "golf", "combat"], why: "Forearm and grip strength for hanging, clubs, and clinch work." },
-    "neck-iso": { goals: ["athletic", "strength"], sports: ["combat", "football"], why: "Neck endurance that helps absorb contact." },
+    "neck-iso": { goals: ["athletic", "strength"], sports: ["combat", "football", "bjj"], why: "Neck endurance that helps absorb contact and hold posture in a clinch." },
     "straight-arm": { goals: ["bulk", "athletic"], sports: ["swimming", "climbing"], why: "Lat strength with straight arms, similar to a swim pull or a long reach." },
     landmine: { goals: ["athletic", "strength"], sports: ["golf", "baseball", "combat", "football"], why: "Loaded rotation that trains the hips and core to turn as a unit." },
     "oh-carry": { goals: ["athletic", "strength"], sports: ["tactical", "hunting"], why: "Overhead stability and shoulder endurance under a moving load." },
     "rev-lunge": { goals: ["athletic", "recomp", "cut"], sports: ["running", "hunting", "basketball"], why: "A knee-friendlier lunge that still builds single-leg strength." },
     "sl-squat": { goals: ["athletic", "strength"], sports: ["running", "basketball", "hunting"], why: "Single-leg squat strength for stairs, trails, and landings." },
     "scap-pull": { goals: ["athletic", "recomp"], sports: ["climbing", "swimming", "mobility"], why: "Teaches the shoulder blades to depress before you pull." },
+    "towel-pullup": { goals: ["athletic", "strength"], sports: ["bjj", "climbing", "combat"], why: "Builds the crushing gi and wrist grip you need to hold sleeves and collars." },
+    hollow: { goals: ["athletic", "recomp"], sports: ["bjj", "swimming", "combat"], why: "Trains the hollow tension that keeps your guard frames and posture connected." },
+    "bridge-hold": { goals: ["athletic", "recomp"], sports: ["bjj", "combat"], why: "Hip extension endurance for bridging, bumping, and holding top pressure." },
+    tgu: { goals: ["athletic", "strength"], sports: ["bjj", "tactical", "combat"], why: "Takes you from the floor to standing under load, the same path as a scramble or technical stand-up." },
+    zercher: { goals: ["strength", "athletic", "bulk"], sports: ["bjj", "tactical"], why: "Front-loaded squat strength that carries over to lifting and clinching a partner." },
+    "neck-4way": { goals: ["athletic", "strength"], sports: ["bjj", "combat", "football"], why: "Four-direction neck strength so posture holds up in collar ties and stacks." },
+    "hip-escape": { goals: ["athletic", "cut"], sports: ["bjj"], why: "Grooves the hip escape so you can recover guard without burning out the hips." },
+    sprawl: { goals: ["athletic", "cut"], sports: ["bjj", "combat"], why: "Conditioning and hip extension for sprawling on a shot and getting back up." },
   };
 
   function defaultFocus(ex) {
@@ -480,6 +506,7 @@
       lastDays: 4,
       lastEquipment: "gym",
       lastSport: "",
+      wakeLock: true,
     };
   }
 
@@ -508,6 +535,7 @@
     });
     g.settings = Object.assign(defaultSettings(), g.settings || {});
     g.settings.trainingBump = Object.assign(defaultSettings().trainingBump, g.settings.trainingBump || {});
+    if (g.settings.wakeLock == null) g.settings.wakeLock = true;
     g.workouts = Array.isArray(g.workouts) ? g.workouts : [];
     g.strengthGoals = Array.isArray(g.strengthGoals) ? g.strengthGoals : [];
     g.measurements = Array.isArray(g.measurements) ? g.measurements : [];
@@ -951,6 +979,11 @@
       { name: "Bone density strength", targets: "Bone-density strength and balance", why: "Squats, hinges, and carries load bone; single-leg work trains balance.", slots: [["goblet", "squat", "bw-squat"], ["rdl", "db-rdl", "glute-bridge"], ["step-up", "split-squat"], ["farmer", "suitcase"], ["sl-rdl", "dead-bug"]] },
       { name: "Easy longevity", targets: "Balance, posture, and easy engine", why: "Posture work and walking support long-term training more than maxing out.", slots: [["face-pull", "pull-apart", "prone-y"], ["glute-bridge"], ["side-plank"], ["tib-raise", "bw-calf"], ["walk", "incline-walk"]] },
     ],
+    bjj: [
+      { name: "Grip & Base Strength", targets: "Gi grip, pulling endurance, and a strong base", why: "Towel pulls, hangs, and carries keep your grips alive; squats and bridges keep you hard to move.", slots: [["towel-pullup", "pullup", "dead-hang"], ["dead-hang", "farmer"], ["farmer", "suitcase"], ["zercher", "goblet", "bw-squat"], ["hip-thrust", "bridge-hold", "glute-bridge"]] },
+      { name: "Scramble Conditioning & Core", targets: "Scramble power, hollow tension, and work capacity", why: "Get-ups, sprawls, and hollow holds train the floor-to-feet path and the core you use in scrambles.", slots: [["tgu", "kb-swing", "glute-bridge"], ["sprawl", "burpee"], ["hollow", "dead-bug"], ["hip-escape", "side-plank"], ["kb-swing", "jump-squat", "mountain"]] },
+      { name: "BJJ Joint Armor & Mobility", targets: "Neck, shoulders, hips, and guard durability", why: "Neck isometrics, face pulls, and hip work keep the joints that take the most mat time durable.", slots: [["neck-4way", "neck-iso"], ["face-pull", "pull-apart", "prone-y"], ["copenhagen", "side-plank"], ["hip-9090", "worlds"], ["bridge-hold", "glute-bridge"]] },
+    ],
   };
 
   function cleanSlots(slots) {
@@ -1011,6 +1044,7 @@
       climbing: [["dead-hang", "scap-pull"], ["pullup", "inverted-row"], ["hanging-knee", "plank"]],
       tactical: [["farmer"], ["suitcase", "farmer"], ["ruck", "farmer", "walk"]],
       mobility: [["worlds"], ["open-book"], ["hip-9090", "glute-bridge"]],
+      bjj: [["towel-pullup", "dead-hang", "farmer"], ["tgu", "kb-swing", "hollow"], ["neck-4way", "face-pull", "copenhagen"]],
     };
     return resolveSlots(map[sport] || [], equipment, goal);
   }
@@ -1154,8 +1188,16 @@
     return round1(w * (1 + r / 30));
   }
 
+  function isWarmup(set) {
+    return !!(set && (set.warmup || set.kind === "warmup"));
+  }
+
+  function isWorkingSet(set) {
+    return !!(set && set.done && Number(set.reps) > 0 && !isWarmup(set));
+  }
+
   function setVolume(set) {
-    if (!set || set.done === false) return 0;
+    if (!set || set.done === false || isWarmup(set)) return 0;
     const w = Number(set.weight) || 0;
     const r = Number(set.reps) || 0;
     if (w < 0 || r <= 0) return 0;
@@ -1171,7 +1213,7 @@
   }
 
   function completedSets(block) {
-    return ((block && block.sets) || []).filter((s) => s.done && Number(s.reps) > 0);
+    return ((block && block.sets) || []).filter(isWorkingSet);
   }
 
   function lastSession(gym, exerciseId, exceptWorkoutId) {
@@ -1193,10 +1235,11 @@
     const last = lastSession(gym, exerciseId, exceptWorkoutId);
     const n = Math.max(1, Number(count) || 3);
     const sets = [];
+    const working = last && last.block.sets ? last.block.sets.filter((s) => !isWarmup(s)) : [];
     for (let i = 0; i < n; i++) {
-      const src = last && last.block.sets && last.block.sets[i];
-      const fallback = last && last.block.sets && last.block.sets.filter((s) => s.done).slice(-1)[0];
-      const usable = (s) => s && ((Number(s.weight) || 0) > 0 || (Number(s.reps) || 0) > 0);
+      const src = working[i];
+      const fallback = working.filter((s) => s.done).slice(-1)[0];
+      const usable = (s) => s && !isWarmup(s) && ((Number(s.weight) || 0) > 0 || (Number(s.reps) || 0) > 0);
       const use = usable(src) ? src : usable(fallback) ? fallback : null;
       sets.push({
         weight: use && use.weight != null && use.weight !== "" ? Number(use.weight) : "",
@@ -1377,6 +1420,7 @@
           notes: note,
           plan: { sets: pex.sets, repsMin: pex.repsMin, repsMax: pex.repsMax, restSec: pex.restSec },
           sets: prefillSets(g, pex.exerciseId, pex.sets || 3),
+          supersetId: pex.supersetId || "",
         };
       }),
       cardio: [],
@@ -1416,7 +1460,8 @@
         name: ex.name || exerciseName(ex.exerciseId, g),
         notes: (g.exerciseNotes && g.exerciseNotes[ex.exerciseId]) || ex.notes || "",
         plan: ex.plan || null,
-        sets: (ex.sets || []).map((s) => ({ weight: s.weight, reps: s.reps, done: false })),
+        sets: (ex.sets || []).map((s) => ({ weight: s.weight, reps: s.reps, done: false, warmup: !!s.warmup })),
+        supersetId: ex.supersetId || "",
       })),
       cardio: [],
     };
@@ -1558,6 +1603,162 @@
     return result.perSide.map((p) => p.count + "×" + p.plate + " " + unit).join(" + ") + " per side";
   }
 
+  const VOLUME_GROUPS = [
+    { id: "chest", label: "Chest", muscles: ["Chest"] },
+    { id: "back", label: "Back", muscles: ["Back"] },
+    { id: "shoulders", label: "Shoulders", muscles: ["Shoulders"] },
+    { id: "arms", label: "Biceps/Triceps", muscles: ["Biceps", "Triceps"] },
+    { id: "quads", label: "Quads", muscles: ["Quads"] },
+    { id: "hamstrings", label: "Hamstrings", muscles: ["Hamstrings"] },
+    { id: "glutes", label: "Glutes", muscles: ["Glutes"] },
+    { id: "core", label: "Core", muscles: ["Core", "Full body"] },
+  ];
+
+  function volumeStatus(sets) {
+    const n = Number(sets) || 0;
+    if (n <= 0) return { id: "fresh", label: "Fresh" };
+    if (n < 8) return { id: "light", label: "Light" };
+    if (n < 16) return { id: "trained", label: "Well-trained" };
+    return { id: "high", label: "High volume" };
+  }
+
+  function weeklyVolume(gym, today) {
+    const end = today || (C && C.localISODate ? C.localISODate() : "");
+    const start = C && C.addDaysISO ? C.addDaysISO(end, -6) : end;
+    const counts = {};
+    VOLUME_GROUPS.forEach((g) => {
+      counts[g.id] = 0;
+    });
+    ((gym && gym.workouts) || []).forEach((w) => {
+      if (!w.date || w.date < start || w.date > end) return;
+      (w.exercises || []).forEach((block) => {
+        const lib = findExercise(block.exerciseId, gym) || {};
+        const muscle = lib.muscle || "Full body";
+        const sets = completedSets(block).length;
+        VOLUME_GROUPS.forEach((g) => {
+          if (g.muscles.indexOf(muscle) >= 0) counts[g.id] += sets;
+        });
+      });
+    });
+    return VOLUME_GROUPS.map((g) => {
+      const sets = counts[g.id] || 0;
+      const status = volumeStatus(sets);
+      return { id: g.id, label: g.label, sets: sets, status: status.id, statusLabel: status.label };
+    });
+  }
+
+  function roundLoad(n, units) {
+    const step = units === "metric" ? 2.5 : 5;
+    return Math.max(0, Math.round((Number(n) || 0) / step) * step);
+  }
+
+  function warmupRamp(workingWeight, units, barWeight) {
+    const w = Number(workingWeight) || 0;
+    const bar = Number(barWeight);
+    const empty = isFinite(bar) && bar > 0 ? bar : units === "metric" ? 20 : 45;
+    const sets = [];
+    if (w <= 0) {
+      sets.push({ weight: "", reps: 8, done: false, warmup: true });
+      sets.push({ weight: "", reps: 5, done: false, warmup: true });
+      return sets;
+    }
+    if (w > empty) sets.push({ weight: empty, reps: 8, done: false, warmup: true });
+    const half = roundLoad(w * 0.5, units);
+    const three = roundLoad(w * 0.75, units);
+    if (half > 0 && half < w && half !== empty) sets.push({ weight: half, reps: 5, done: false, warmup: true });
+    if (three > 0 && three < w && three !== half) sets.push({ weight: three, reps: 3, done: false, warmup: true });
+    if (!sets.length) sets.push({ weight: w, reps: 5, done: false, warmup: true });
+    return sets;
+  }
+
+  function addWarmupSets(block, units, barWeight) {
+    if (!block) return block;
+    const working = (block.sets || []).filter((s) => !isWarmup(s));
+    const top = working.reduce((m, s) => Math.max(m, Number(s.weight) || 0), 0);
+    const ramp = warmupRamp(top, units, barWeight);
+    block.sets = ramp.concat(working.length ? working : block.sets || []);
+    return block;
+  }
+
+  function pairSuperset(list, index) {
+    const items = list || [];
+    const a = items[index];
+    const b = items[index + 1];
+    if (!a || !b) return items;
+    const id = a.supersetId || b.supersetId || uid("ss");
+    a.supersetId = id;
+    b.supersetId = id;
+    return items;
+  }
+
+  function clearSuperset(list, index) {
+    const items = list || [];
+    const id = items[index] && items[index].supersetId;
+    if (!id) return items;
+    items.forEach((ex) => {
+      if (ex.supersetId === id) ex.supersetId = "";
+    });
+    return items;
+  }
+
+  function workoutDurationMin(workout) {
+    if (!workout || !workout.startedAt) return 0;
+    const start = Date.parse(workout.startedAt);
+    const end = Date.parse(workout.endedAt || new Date().toISOString());
+    if (!isFinite(start) || !isFinite(end) || end < start) return 0;
+    return Math.max(1, Math.round((end - start) / 60000));
+  }
+
+  function workingSetCount(workout) {
+    return ((workout && workout.exercises) || []).reduce((sum, ex) => sum + completedSets(ex).length, 0);
+  }
+
+  function workoutSummary(gym, workout) {
+    const g = migrateGym(gym);
+    const w = workout || {};
+    const hits = sessionPrHits({ workouts: g.workouts }, w);
+    const streak = gymStreak(g, w.date || (C && C.localISODate ? C.localISODate() : ""));
+    return {
+      name: w.name || "Workout",
+      date: w.date || "",
+      durationMin: workoutDurationMin(w),
+      volume: round1(workoutVolume(w)),
+      workingSets: workingSetCount(w),
+      prs: hits,
+      streak: streak.current,
+      bestStreak: streak.best,
+    };
+  }
+
+  function strengthSeries(gym, exerciseId) {
+    const points = [];
+    ((gym && gym.workouts) || [])
+      .slice()
+      .sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")))
+      .forEach((w) => {
+        const block = (w.exercises || []).find((ex) => ex.exerciseId === exerciseId);
+        if (!block) return;
+        let top = 0;
+        let e1 = 0;
+        completedSets(block).forEach((s) => {
+          top = Math.max(top, Number(s.weight) || 0);
+          e1 = Math.max(e1, epley1rm(s.weight, s.reps));
+        });
+        if (top > 0 || e1 > 0) points.push({ date: w.date, topWeight: top, e1rm: e1, volume: round1(exerciseVolume(block)) });
+      });
+    return points;
+  }
+
+  function loggedExerciseIds(gym) {
+    const seen = [];
+    ((gym && gym.workouts) || []).forEach((w) => {
+      (w.exercises || []).forEach((ex) => {
+        if (ex.exerciseId && seen.indexOf(ex.exerciseId) < 0) seen.push(ex.exerciseId);
+      });
+    });
+    return seen;
+  }
+
   const api = {
     GOALS: GOALS,
     EQUIPMENT: EQUIPMENT,
@@ -1620,6 +1821,17 @@
     incrementFor: incrementFor,
     formatPlates: formatPlates,
     uid: uid,
+    isWarmup: isWarmup,
+    VOLUME_GROUPS: VOLUME_GROUPS,
+    weeklyVolume: weeklyVolume,
+    warmupRamp: warmupRamp,
+    addWarmupSets: addWarmupSets,
+    pairSuperset: pairSuperset,
+    clearSuperset: clearSuperset,
+    workoutSummary: workoutSummary,
+    strengthSeries: strengthSeries,
+    loggedExerciseIds: loggedExerciseIds,
+    workingSetCount: workingSetCount,
   };
 
   if (typeof module !== "undefined" && module.exports) module.exports = api;

@@ -80,6 +80,8 @@ def main():
 
             page.locator("[data-act='gym-view'][data-view='suggested']").first.click()
             page.wait_for_selector("text=Suggested")
+            page.locator("[data-act='gym-draft'][data-k='sport'][data-v='bjj']").click()
+            page.wait_for_selector("text=Grip & Base Strength")
             page.locator("[data-act='gym-draft'][data-k='sport'][data-v='basketball']").click()
             page.wait_for_selector("text=Jump and land")
             page.locator("[data-act='gym-save-suggest']").first.click()
@@ -122,7 +124,11 @@ def main():
             page.wait_for_selector("#gym-rest-banner")
             page.locator("[data-act='gym-rest-stop']").first.click()
             page.wait_for_selector("#gym-rest-banner", state="detached")
+            page.locator("[data-act='gym-warmup']").first.click()
+            page.wait_for_selector(".gym-set.warmup")
             page.locator("[data-act='gym-finish']").click()
+            page.wait_for_selector("text=Workout summary")
+            page.locator("[data-act='gym-view'][data-view='history']").click()
             page.wait_for_selector("text=History")
             workouts = page.evaluate("() => window.PPApp.getState().gym.workouts")
             assert workouts and len(workouts) == 1, workouts
@@ -131,7 +137,7 @@ def main():
             page.wait_for_selector("[data-act='gym-repeat']")
             page.locator("[data-act='gym-repeat']").click()
             page.wait_for_selector(".gym-set-w")
-            prefill = page.locator(".gym-set-w").first.input_value()
+            prefill = page.locator(".gym-set:not(.warmup) .gym-set-w").first.input_value()
             assert float(prefill) == 135, prefill
             page.locator("[data-act='gym-swap-live']").first.click()
             page.wait_for_selector("text=Swap exercise")
