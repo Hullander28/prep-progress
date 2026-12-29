@@ -195,6 +195,14 @@
     ["neck-4way", "4-Way Neck Isometrics", "Full body", "bodyweight", "core", "isolation"],
     ["hip-escape", "Hip Escape", "Core", "bodyweight", "core", "isolation"],
     ["sprawl", "Sprawl", "Full body", "bodyweight", "conditioning", "compound"],
+    ["partner-carry", "Partner Carry", "Full body", "dumbbell", "carry", "compound"],
+    ["band-partner-pull", "Band Partner Pull", "Back", "band", "h-pull", "compound"],
+    ["partner-sprawl", "Partner Sprawl Drill", "Full body", "bodyweight", "conditioning", "compound"],
+    ["shrimp-circuit", "Bridge and Shrimp Circuit", "Core", "bodyweight", "core", "compound"],
+    ["partner-round", "Partner Conditioning Round", "Full body", "bodyweight", "conditioning", "compound"],
+    ["hip-bump", "Hip Bump", "Glutes", "bodyweight", "glute", "compound"],
+    ["tech-standup", "Technical Stand-Up", "Full body", "bodyweight", "carry", "compound"],
+    ["bird-dog", "Bird Dog", "Core", "bodyweight", "core", "isolation"],
   ];
 
   /* setup, cue, avoid, secondary muscles */
@@ -323,6 +331,14 @@
     "neck-4way": ["Stand or sit tall, palm on the forehead, back of the head, then each side.", "Press gently and resist without letting the head move.", "Don't jerk the neck or crank into a painful range.", ["Core"]],
     "hip-escape": ["Lie on your back, knees bent, hands framing in front of the chest.", "Turn to one hip, shrimp the hips away, then recover the knee.", "Don't flatten out or let the knees collapse together.", ["Glutes"]],
     sprawl: ["Start standing, then kick the legs back and drop the hips toward the floor.", "Pop back to your feet with the chest up and hips under you.", "Don't sag the lower back or land with locked knees.", ["Quads", "Core"]],
+    "partner-carry": ["Each partner holds their own bells or a sandbag, standing tall with ribs down.", "Walk short quiet steps, switch directions, then set the load down with a flat back.", "Don't race the heavier partner or let the bells bang the legs.", ["Core", "Back"]],
+    "band-partner-pull": ["Face your partner, band around both hands or a towel, athletic stance.", "Row or pull the band to the ribs while your partner gives steady tension, then swap.", "Don't jerk the band or let the shoulders shrug toward the ears.", ["Biceps", "Core"]],
+    "partner-sprawl": ["Start facing your partner at a safe distance, hands up, hips under you.", "One partner shots, the other sprawls, then both recover to stance and switch.", "Don't dive onto the knees or sprawl with a collapsed lower back.", ["Quads", "Core"]],
+    "shrimp-circuit": ["Lie on your back, then bridge, shrimp the hips away, and technical stand-up.", "Move with control: hips high on the bridge, knee recovers on the shrimp, base first on the stand-up.", "Don't rush the circuit or flatten the knees on the shrimp.", ["Glutes", "Quads"]],
+    "partner-round": ["Set a work clock both partners can see. Alternate carries, sprawls, and shots.", "Keep moving for the round, then rest as long as you worked. Scale load and pace separately.", "Don't sprint the first round so hard that form falls apart.", ["Core", "Quads"]],
+    "hip-bump": ["Lie on your back in closed-guard posture, feet on the floor or a partner's hips.", "Bridge up and slightly to one side, then return with the hips under you.", "Don't crank the neck or slam the hips down.", ["Hamstrings", "Core"]],
+    "tech-standup": ["Sit with one hand posted behind you, opposite foot planted, free hand framing.", "Lift the hips, slide the free leg back, and stand to a strong base.", "Don't stand straight up from a flat back or post on a locked elbow.", ["Quads", "Core"]],
+    "bird-dog": ["Hands and knees, spine long, wrists under shoulders.", "Reach the opposite arm and leg without rotating the hips.", "Don't let the lower back sag or the hips hike.", ["Glutes", "Back"]],
   };
 
   /* goals, sports, why — every library lift gets a short coaching note. */
@@ -451,6 +467,14 @@
     "neck-4way": { goals: ["athletic", "strength"], sports: ["bjj", "combat", "football"], why: "Four-direction neck strength so posture holds up in collar ties and stacks." },
     "hip-escape": { goals: ["athletic", "cut"], sports: ["bjj"], why: "Grooves the hip escape so you can recover guard without burning out the hips." },
     sprawl: { goals: ["athletic", "cut"], sports: ["bjj", "combat"], why: "Conditioning and hip extension for sprawling on a shot and getting back up." },
+    "partner-carry": { goals: ["athletic", "strength"], sports: ["bjj", "tactical", "combat"], why: "Loaded carries with a partner so each person can train grip and posture at their own weight." },
+    "band-partner-pull": { goals: ["athletic", "recomp"], sports: ["bjj", "climbing", "combat"], why: "Partner-resisted pulling that builds the grip and upper-back endurance used on sleeves and collars." },
+    "partner-sprawl": { goals: ["athletic", "cut"], sports: ["bjj", "combat"], why: "Shot and sprawl timing with a partner, the scramble pattern you actually use on the mat." },
+    "shrimp-circuit": { goals: ["athletic", "cut"], sports: ["bjj"], why: "Links bridging, hip escape, and standing up so guard recovery stays sharp when you are tired." },
+    "partner-round": { goals: ["athletic", "cut"], sports: ["bjj", "combat"], why: "Match-length rounds with a partner so conditioning scales without one person setting the pace for both." },
+    "hip-bump": { goals: ["athletic", "recomp"], sports: ["bjj", "combat"], why: "Hip bump power for sweeping and making space from the bottom." },
+    "tech-standup": { goals: ["athletic", "recomp"], sports: ["bjj", "combat", "tactical"], why: "A safe path from the floor to the feet, the same pattern as a technical stand-up after a scramble." },
+    "bird-dog": { goals: ["athletic", "recomp"], sports: ["bjj", "mobility", "golf"], why: "Anti-rotation core and hip control that keeps the lower back quiet under posture and pressure." },
   };
 
   function defaultFocus(ex) {
@@ -507,6 +531,7 @@
       lastEquipment: "gym",
       lastSport: "",
       wakeLock: true,
+      restNotify: true,
     };
   }
 
@@ -523,6 +548,8 @@
       customExercises: [],
       rest: null,
       prs: {},
+      matSessions: [],
+      bjj: { matDays: [1, 3, 5], programId: "", weekIndex: 0, partnerName: "Partner", partnerScale: 1, selfScale: 1 },
     };
   }
 
@@ -536,6 +563,7 @@
     g.settings = Object.assign(defaultSettings(), g.settings || {});
     g.settings.trainingBump = Object.assign(defaultSettings().trainingBump, g.settings.trainingBump || {});
     if (g.settings.wakeLock == null) g.settings.wakeLock = true;
+    if (g.settings.restNotify == null) g.settings.restNotify = true;
     g.workouts = Array.isArray(g.workouts) ? g.workouts : [];
     g.strengthGoals = Array.isArray(g.strengthGoals) ? g.strengthGoals : [];
     g.measurements = Array.isArray(g.measurements) ? g.measurements : [];
@@ -543,6 +571,8 @@
     g.customExercises = Array.isArray(g.customExercises) ? g.customExercises : [];
     g.exerciseNotes = g.exerciseNotes && typeof g.exerciseNotes === "object" ? g.exerciseNotes : {};
     g.prs = g.prs && typeof g.prs === "object" ? g.prs : {};
+    g.matSessions = Array.isArray(g.matSessions) ? g.matSessions : [];
+    g.bjj = root.PPBjj && root.PPBjj.migrateBjj ? root.PPBjj.migrateBjj(g.bjj) : Object.assign({ matDays: [1, 3, 5], programId: "", weekIndex: 0, partnerName: "Partner", partnerScale: 1, selfScale: 1 }, g.bjj || {});
     return g;
   }
 
@@ -1165,6 +1195,7 @@
   function isTrainingDay(gym, iso) {
     if (workoutsOn(gym, iso).length) return true;
     if (gym && gym.activeWorkout && gym.activeWorkout.date === iso) return true;
+    if (((gym && gym.matSessions) || []).some((s) => s.date === iso)) return true;
     return !!plannedDayFor(gym && gym.plan, iso);
   }
 
@@ -1562,6 +1593,9 @@
 
   function gymStreak(gym, today) {
     const dates = new Set(((gym && gym.workouts) || []).map((w) => w.date).filter(Boolean));
+    ((gym && gym.matSessions) || []).forEach((s) => {
+      if (s && s.date) dates.add(s.date);
+    });
     const add = (iso, n) => (C && C.addDaysISO ? C.addDaysISO(iso, n) : iso);
     let best = 0;
     let run = 0;
@@ -1584,12 +1618,18 @@
       current += 1;
       cursor = add(cursor, -1);
     }
-    return { current: current, best: Math.max(best, current), sessions: ((gym && gym.workouts) || []).length };
+    return {
+      current: current,
+      best: Math.max(best, current),
+      sessions: ((gym && gym.workouts) || []).length + ((gym && gym.matSessions) || []).length,
+    };
   }
 
   function weekSessions(gym, weekStart) {
     const end = C && C.addDaysISO ? C.addDaysISO(weekStart, 6) : weekStart;
-    return ((gym && gym.workouts) || []).filter((w) => w.date >= weekStart && w.date <= end).length;
+    const gymN = ((gym && gym.workouts) || []).filter((w) => w.date >= weekStart && w.date <= end).length;
+    const matN = ((gym && gym.matSessions) || []).filter((s) => s.date >= weekStart && s.date <= end).length;
+    return gymN + matN;
   }
 
   function incrementFor(units, small) {
@@ -1779,6 +1819,7 @@
     CUES: CUES,
     equipmentOk: equipmentOk,
     libraryFiltered: libraryFiltered,
+    resolveSlots: resolveSlots,
     swapsFor: swapsFor,
     generatePlan: generatePlan,
     suggestedWorkouts: suggestedWorkouts,

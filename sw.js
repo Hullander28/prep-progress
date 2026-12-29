@@ -1,5 +1,5 @@
 /* Prep & Progress service worker — cache-first app shell for offline use. */
-const VERSION = "pp-v18-2026-12-29-gym-bjj";
+const VERSION = "pp-v19-2026-12-29-voice-photo-sync";
 const ASSETS = [
   "./",
   "./index.html",
@@ -15,7 +15,12 @@ const ASSETS = [
   "./js/gemini-default.js",
   "./js/suggest.js",
   "./js/scaler.js",
+  "./js/native.js",
+  "./js/rest-notify.js",
+  "./js/voice.js",
+  "./js/photo.js",
   "./js/gym.js",
+  "./js/bjj.js",
   "./js/gym-ui.js",
   "./js/app.js",
   "./manifest.webmanifest",
@@ -43,6 +48,39 @@ self.addEventListener("activate", (event) => {
     caches.keys().then((keys) =>
       Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k)))
     ).then(() => self.clients.claim())
+  );
+});
+
+let restTimer = 0;
+self.addEventListener("message", (event) => {
+  const data = event.data || {};
+  if (data.type === "pp-rest-cancel") {
+    if (restTimer) clearTimeout(restTimer);
+    restTimer = 0;
+    return;
+  }
+  if (data.type === "pp-rest-schedule") {
+    if (restTimer) clearTimeout(restTimer);
+    const wait = Math.max(0, Number(data.at) - Date.now());
+    restTimer = setTimeout(() => {
+      restTimer = 0;
+      self.registration.showNotification(data.title || "Rest done", {
+        body: data.body || "Time for the next set.",
+        tag: "pp-rest",
+        renotify: true,
+        data: { rest: true },
+      });
+    }, wait);
+  }
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+      if (clients && clients[0] && clients[0].focus) return clients[0].focus();
+      if (self.clients.openWindow) return self.clients.openWindow("./");
+    })
   );
 });
 

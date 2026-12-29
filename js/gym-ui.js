@@ -114,6 +114,7 @@
         ["library", "Library"],
         ["history", "History"],
         ["goals", "Goals"],
+        ["bjj", "BJJ"],
       ];
       return (
         '<div class="gym-nav" role="tablist" aria-label="Gym sections">' +
@@ -155,6 +156,7 @@
       const streak = G.gymStreak(g, iso);
       const prs = g.prs && Object.keys(g.prs).length ? g.prs : G.computePrs(g);
       let html = top("Gym", "Plans, lifts, and recovery — offline.");
+      html += host.quickEntryBar ? host.quickEntryBar() : "";
       html += gymNav();
       html += heroCard();
       html += '<div class="fold-layout gym-fold"><div class="gym-main">';
@@ -225,6 +227,7 @@
       html += '<button class="btn btn-outline" data-act="gym-view" data-view="trends">Strength trends</button>';
       html += '<button class="btn btn-outline" data-act="gym-view" data-view="measures">Measurements</button>';
       html += '<button class="btn btn-outline" data-act="gym-view" data-view="cardio">Cardio log</button>';
+      html += '<button class="btn btn-outline" data-act="gym-view" data-view="bjj">BJJ plans &amp; mat</button>';
       html += '<button class="btn btn-outline" data-act="gym-view" data-view="settings">Gym settings</button>';
       html += "</div></div>";
 
@@ -893,6 +896,7 @@
       html += '<label class="field">Default rest (seconds)<input id="gym-rest-def" type="number" inputmode="numeric" value="' + esc(s.restDefault) + '"></label>';
       html += '<label class="gym-toggle"><input type="checkbox" id="gym-rest-sound"' + (s.restSound !== false ? " checked" : "") + "> Chime when rest ends</label>";
       html += '<label class="gym-toggle"><input type="checkbox" id="gym-rest-vib"' + (s.restVibrate !== false ? " checked" : "") + "> Vibrate when rest ends</label>";
+      html += '<label class="gym-toggle"><input type="checkbox" id="gym-rest-notify"' + (s.restNotify !== false ? " checked" : "") + "> Notify when rest ends (even if the screen is off)</label>";
       html += '<label class="field">Default bar (' + wUnit() + ')<input id="gym-bar" type="number" inputmode="decimal" value="' + esc(barWeight()) + '"></label>';
       html += '<label class="gym-toggle"><input type="checkbox" id="gym-wake-set"' + (s.wakeLock !== false ? " checked" : "") + "> Keep screen awake during workouts</label>";
       html += '<button class="btn btn-primary btn-block" data-act="gym-save-settings">Save settings</button></div>';
@@ -940,6 +944,81 @@
       return html;
     }
 
+    function weekStartISO(iso) {
+      return C.addDaysISO(iso, -((new Date(iso + "T12:00:00").getDay() + 6) % 7));
+    }
+
+    function renderBjj() {
+      const B = root.PPBjj;
+      const g = gym();
+      const bjj = (B && B.migrateBjj(g.bjj)) || g.bjj || {};
+      g.bjj = bjj;
+      const iso = C.localISODate();
+      const load = B ? B.weeklyLoad(g, weekStartISO(iso)) : { total: 0, recovery: "Ready", gymSessions: 0, matSessions: 0 };
+      let html = top("BJJ", "Strength blocks, partner drills, and mat sessions.");
+      html += gymNav();
+      html += '<div class="card"><h2>This week’s load</h2>';
+      html += '<div class="stat-grid"><div class="stat"><div class="lbl">Load</div><div class="val">' + load.total + '</div></div>';
+      html += '<div class="stat"><div class="lbl">Gym</div><div class="val">' + load.gymSessions + '</div></div>';
+      html += '<div class="stat"><div class="lbl">Mat</div><div class="val">' + load.matSessions + '</div></div>';
+      html += '<div class="stat"><div class="lbl">Recovery</div><div class="val" style="font-size:0.95rem">' + esc(load.recovery) + "</div></div></div>";
+      html += '<p class="tiny muted">Mat sessions count toward weekly training load and recovery, along with lifting.</p></div>';
+
+      html += '<div class="card"><h2>Mat days</h2><p class="hint" style="margin-top:0">Mark the days you train BJJ. Lifting days are placed around them.</p><div class="chip-wrap">';
+      G.WEEKDAYS.forEach((lab, i) => {
+        const on = (bjj.matDays || []).indexOf(i) >= 0;
+        html += '<button type="button" class="chip' + (on ? " on" : "") + '" data-act="bjj-mat-day" data-d="' + i + '">' + lab + "</button>";
+      });
+      html += "</div></div>";
+
+      html += '<div class="card"><h2>Programs</h2>';
+      (B ? B.PROGRAMS : []).forEach((p) => {
+        html += '<div class="gym-plan-day"><div><div class="name">' + esc(p.name) + '</div><div class="meta">' + p.weeks + " weeks · " + esc(p.hint) + "</div></div>";
+        html += '<button class="btn btn-ghost" data-act="bjj-start-program" data-id="' + esc(p.id) + '">Use</button></div>';
+      });
+      if (bjj.programId) {
+        html += '<p class="tiny muted">Current block: ' + esc((B.programById(bjj.programId) || {}).name || bjj.programId) + " · week " + ((bjj.weekIndex || 0) + 1) + "</p>";
+        html += '<button class="btn btn-outline btn-block" data-act="bjj-next-week">Next week of this block</button>';
+      }
+      html += "</div>";
+
+      html += '<div class="card"><h2>Partner drills</h2>';
+      html += '<p class="hint" style="margin-top:0">Two people, each with their own load. Scale yourself and your partner separately.</p>';
+      html += '<div class="grid-2"><label class="field">Your scale<input id="bjj-self-scale" type="number" inputmode="decimal" value="' + esc(bjj.selfScale || 1) + '"></label>';
+      html += '<label class="field">Partner scale<input id="bjj-partner-scale" type="number" inputmode="decimal" value="' + esc(bjj.partnerScale || 1) + '"></label></div>';
+      html += '<label class="field">Partner name<input id="bjj-partner-name" type="text" value="' + esc(bjj.partnerName || "Partner") + '"></label>';
+      (B ? B.PARTNER_DRILLS : []).forEach((d) => {
+        html += '<div class="gym-plan-day"><div><div class="name">' + esc(d.name) + '</div><div class="meta">' + esc(d.hint) + "</div></div>" + infoBtn(d.exerciseId) + "</div>";
+      });
+      html += '<button class="btn btn-primary btn-block" data-act="bjj-start-partner">Start partner workout</button></div>';
+
+      html += '<div class="card"><div class="row"><h2 style="margin:0">Mat sessions</h2><button class="btn-text" data-act="gym-view" data-view="mat">Log</button></div>';
+      const mats = (g.matSessions || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 6);
+      if (!mats.length) html += '<div class="gym-empty"><strong>No mat sessions yet</strong><p>Log class, open mat, or drilling with rounds and intensity.</p></div>';
+      mats.forEach((s) => {
+        html += '<div class="gym-plan-day"><div><div class="name">' + esc(s.kind) + " · " + s.durationMin + " min</div>";
+        html += '<div class="meta">' + host.prettyDate(s.date) + " · " + s.rounds + " rounds · intensity " + s.intensity + "</div></div>";
+        html += '<button class="btn-text" data-act="bjj-del-mat" data-id="' + esc(s.id) + '">Delete</button></div>';
+      });
+      html += '<button class="btn btn-outline btn-block" data-act="gym-view" data-view="mat">Log a mat session</button></div>';
+      return html;
+    }
+
+    function renderMatLog() {
+      const iso = C.localISODate();
+      let html = top("Log mat session", "Class, open mat, or drilling.");
+      html += '<div class="card">';
+      html += '<label class="field">Date<input id="mat-date" type="date" value="' + iso + '"></label>';
+      html += '<label class="field">Type<select id="mat-kind"><option value="class">Class</option><option value="open">Open mat</option><option value="drilling">Drilling</option></select></label>';
+      html += '<div class="grid-2"><label class="field">Minutes<input id="mat-min" type="number" inputmode="numeric" value="60"></label>';
+      html += '<label class="field">Rounds rolled<input id="mat-rounds" type="number" inputmode="numeric" value="5"></label></div>';
+      html += '<label class="field">Intensity (1–10)<input id="mat-int" type="number" inputmode="numeric" min="1" max="10" value="6"></label>';
+      html += '<label class="field">Techniques worked<input id="mat-tech" type="text" placeholder="Knee cut, collar drag…"></label>';
+      html += '<label class="field">Notes<textarea id="mat-notes" rows="3" placeholder="How the rounds felt"></textarea></label>';
+      html += '<button class="btn btn-primary btn-block" data-act="bjj-save-mat">Save mat session</button></div>';
+      return html;
+    }
+
     function render() {
       const v = view();
       if (v === "setup") return renderSetup();
@@ -956,6 +1035,8 @@
       if (v === "plates") return renderPlates();
       if (v === "cardio") return renderCardio();
       if (v === "settings") return renderSettings();
+      if (v === "bjj") return renderBjj();
+      if (v === "mat") return renderMatLog();
       return renderHome();
     }
 
@@ -985,12 +1066,18 @@
       if (note) w.notes = note.value;
     }
 
+    function notifyRest(action) {
+      const g = gym();
+      if (root.PPRestNotify) root.PPRestNotify.syncFromRest(g.rest, g.settings, action).catch(function () {});
+    }
+
     function startRest(sec) {
       const g = gym();
       const n = Math.max(5, Number(sec) || g.settings.restDefault || 90);
       g.rest = { endsAt: Date.now() + n * 1000, duration: n, paused: false, remainingMs: n * 1000, chimed: false };
       save();
       host.startRestLoop();
+      notifyRest();
     }
 
     function stopRestLoop() {
@@ -1036,6 +1123,7 @@
         host.toast("Rest done.");
         g.rest = null;
         save();
+        notifyRest("stop");
         stopRestLoop();
         host.render();
         return false;
@@ -1064,6 +1152,112 @@
       }
       if (act === "gym-view") {
         setView(el.getAttribute("data-view") || "home");
+        host.render();
+        return true;
+      }
+      if (act === "bjj-mat-day") {
+        const B = root.PPBjj;
+        g.bjj = B ? B.migrateBjj(g.bjj) : g.bjj || {};
+        const d = Number(el.getAttribute("data-d"));
+        const list = (g.bjj.matDays || []).slice();
+        const i = list.indexOf(d);
+        if (i >= 0) list.splice(i, 1);
+        else list.push(d);
+        g.bjj.matDays = list.sort((a, b) => a - b);
+        save();
+        host.render();
+        return true;
+      }
+      if (act === "bjj-start-program") {
+        const B = root.PPBjj;
+        if (!B) return true;
+        g.bjj = B.migrateBjj(g.bjj);
+        g.bjj.programId = el.getAttribute("data-id");
+        g.bjj.weekIndex = 0;
+        g.plan = B.generateProgram({
+          programId: g.bjj.programId,
+          weekIndex: 0,
+          matDays: g.bjj.matDays,
+          equipment: g.settings.lastEquipment || "gym",
+          today: C.localISODate(),
+        });
+        g.settings.lastSport = "bjj";
+        save();
+        setView("plan");
+        host.toast("BJJ block is on your weekly plan.");
+        host.render();
+        return true;
+      }
+      if (act === "bjj-next-week") {
+        const B = root.PPBjj;
+        if (!B || !g.bjj || !g.bjj.programId) return true;
+        const prog = B.programById(g.bjj.programId);
+        g.bjj.weekIndex = Math.min((prog && prog.weeks ? prog.weeks : 8) - 1, (g.bjj.weekIndex || 0) + 1);
+        g.plan = B.generateProgram({
+          programId: g.bjj.programId,
+          weekIndex: g.bjj.weekIndex,
+          matDays: g.bjj.matDays,
+          equipment: g.settings.lastEquipment || "gym",
+          today: C.localISODate(),
+        });
+        save();
+        host.toast("Week " + (g.bjj.weekIndex + 1) + " is ready.");
+        host.render();
+        return true;
+      }
+      if (act === "bjj-start-partner") {
+        const B = root.PPBjj;
+        if (!B) return true;
+        g.bjj = B.migrateBjj(g.bjj);
+        const selfEl = document.getElementById("bjj-self-scale");
+        const partEl = document.getElementById("bjj-partner-scale");
+        const nameEl = document.getElementById("bjj-partner-name");
+        if (selfEl) g.bjj.selfScale = Number(selfEl.value) || 1;
+        if (partEl) g.bjj.partnerScale = Number(partEl.value) || 1;
+        if (nameEl) g.bjj.partnerName = nameEl.value || "Partner";
+        const day = B.partnerWorkout({
+          selfScale: g.bjj.selfScale,
+          partnerScale: g.bjj.partnerScale,
+          partnerName: g.bjj.partnerName,
+          equipment: "home",
+        });
+        host.getState().gym = G.startWorkoutFromPlan(g, day, C.localISODate(), units());
+        const live = gym().activeWorkout;
+        if (live) {
+          live.name = "Partner drills with " + g.bjj.partnerName;
+          live.notes = "Your scale " + g.bjj.selfScale + " · " + g.bjj.partnerName + " scale " + g.bjj.partnerScale;
+          (live.exercises || []).forEach((ex) => {
+            (ex.sets || []).forEach((s) => {
+              if (s.weight) s.weight = B.scaleLoad(s.weight, g.bjj.selfScale);
+            });
+          });
+        }
+        save();
+        setView("live");
+        host.render();
+        return true;
+      }
+      if (act === "bjj-save-mat") {
+        const B = root.PPBjj;
+        if (!B) return true;
+        B.logMatSession(g, {
+          date: (document.getElementById("mat-date") || {}).value || C.localISODate(),
+          kind: (document.getElementById("mat-kind") || {}).value,
+          durationMin: (document.getElementById("mat-min") || {}).value,
+          rounds: (document.getElementById("mat-rounds") || {}).value,
+          intensity: (document.getElementById("mat-int") || {}).value,
+          techniques: (document.getElementById("mat-tech") || {}).value,
+          notes: (document.getElementById("mat-notes") || {}).value,
+        });
+        save();
+        setView("bjj");
+        host.toast("Mat session logged.");
+        host.render();
+        return true;
+      }
+      if (act === "bjj-del-mat") {
+        g.matSessions = (g.matSessions || []).filter((s) => s.id !== el.getAttribute("data-id"));
+        save();
         host.render();
         return true;
       }
@@ -1450,6 +1644,7 @@
         const prn = (result.prs || []).length;
         host.toast(prn ? "Workout saved · " + prn + " PR" + (prn === 1 ? "" : "s") : "Workout saved.");
         stopRestLoop();
+        notifyRest("finish");
         releaseWakeLock();
         host.render();
         return true;
@@ -1459,6 +1654,7 @@
         g.activeWorkout = null;
         g.rest = null;
         stopRestLoop();
+        notifyRest("discard");
         releaseWakeLock();
         save();
         setView("home");
@@ -1622,10 +1818,12 @@
         const def = document.getElementById("gym-rest-def");
         const sound = document.getElementById("gym-rest-sound");
         const vib = document.getElementById("gym-rest-vib");
+        const notify = document.getElementById("gym-rest-notify");
         const bar = document.getElementById("gym-bar");
         if (def) g.settings.restDefault = Math.max(15, Number(def.value) || 90);
         if (sound) g.settings.restSound = !!sound.checked;
         if (vib) g.settings.restVibrate = !!vib.checked;
+        if (notify) g.settings.restNotify = !!notify.checked;
         if (bar && bar.value !== "") g.settings.barWeight = Number(bar.value);
         const wake = document.getElementById("gym-wake-set");
         if (wake) g.settings.wakeLock = !!wake.checked;
@@ -1654,6 +1852,7 @@
         else g.rest.endsAt += delta;
         g.rest.duration = Math.max(5, (g.rest.duration || 90) + Number(el.getAttribute("data-d") || 0));
         save();
+        notifyRest();
         host.render();
         return true;
       }
@@ -1663,9 +1862,11 @@
           g.rest.endsAt = Date.now() + (Number(g.rest.remainingMs) || 0);
           g.rest.paused = false;
           host.startRestLoop();
+          notifyRest();
         } else {
           g.rest.remainingMs = Math.max(0, (g.rest.endsAt || 0) - Date.now());
           g.rest.paused = true;
+          notifyRest("pause");
         }
         save();
         host.render();
@@ -1679,6 +1880,7 @@
       if (act === "gym-rest-stop") {
         g.rest = null;
         stopRestLoop();
+        notifyRest("skip");
         save();
         host.render();
         return true;
@@ -1790,6 +1992,7 @@
       todayCard: todayCard,
       restBanner: restBanner,
       tickRest: tickRest,
+      startRest: startRest,
       renderSwapSheet: renderSwapSheet,
       renderFormSheet: renderFormSheet,
       readLiveInputs: readLiveInputs,

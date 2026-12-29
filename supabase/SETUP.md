@@ -34,7 +34,7 @@ root.PPConfig = {
 
 - Enable the Email provider.
 - Leave **Confirm email** on if you want; the 6-digit code (or magic link) confirms the address.
-- Do **not** require a password. This app is OTP / magic-link only.
+- Password sign-in is optional. You can leave email/password enabled if you want the in-app password form; magic link and OTP still work either way.
 - Keep **Secure email change** as you prefer (not used by the app today).
 
 The app sends `POST /auth/v1/otp` with `create_user: true` and `Redirect-To: https://hullander28.github.io/prep-progress/`. Sign-in prefers the **magic link** (the default free-tier email template). A 6-digit code field is still available if you later add custom SMTP and put `{{ .Token }}` in the template. On iPhone, the link opens in Safari, which does not share storage with a Home Screen app — after tapping the link, stay in Safari for cloud backup.

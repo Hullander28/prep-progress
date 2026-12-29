@@ -36,6 +36,8 @@
     star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round"><path d="M12 3.6l2.5 5.2 5.7.8-4.1 4 1 5.7L12 16.6 6.9 19.3l1-5.7-4.1-4 5.7-.8L12 3.6z"/></svg>',
     starOn: '<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"><path d="M12 3.6l2.5 5.2 5.7.8-4.1 4 1 5.7L12 16.6 6.9 19.3l1-5.7-4.1-4 5.7-.8L12 3.6z"/></svg>',
     gym: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9v6M18 9v6M4 10.5v3M20 10.5v3M6 12h12"/></svg>',
+    mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0"/><path d="M12 17v4"/><path d="M9 21h6"/></svg>',
+    camera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.2"/></svg>',
   };
 
   const TABS = [
@@ -153,6 +155,7 @@
       recentsHidden: {},
       favorites: [],
       gym: window.PPGym ? window.PPGym.emptyGym() : null,
+      tombstones: {},
       // Day journal notes live on each logs[date] record (note, hunger, mood, felt).
     };
   }
@@ -193,6 +196,7 @@
         settings: Object.assign({ theme: "dark", palette: "midnight" }, parsed.settings || {}),
         achievements: Object.assign({ unlocked: {}, seen: {} }, parsed.achievements || {}),
         gym: window.PPGym ? window.PPGym.migrateGym(parsed.gym) : parsed.gym || null,
+        tombstones: parsed.tombstones || {},
       });
     } catch (err) {
       console.warn("Could not read saved data", err);
@@ -391,6 +395,7 @@
       },
       getSheet: () => sheet,
       showSheet: (next) => showSheet(next),
+      quickEntryBar: () => quickEntryBar(),
       dismissSheet: () => dismissSheet(),
       startRestLoop: () => startRestLoop(),
       stopRestLoop: () => stopRestLoop(),
@@ -1125,8 +1130,24 @@
       gymView = "history";
       return;
     }
+    if (gymView === "mat") {
+      gymView = "bjj";
+      return;
+    }
     gymView = "home";
     gymPickMode = null;
+  }
+
+  function quickEntryBar() {
+    return (
+      '<div class="quick-entry">' +
+      '<button type="button" class="btn btn-outline" data-act="open-voice">' +
+      ICONS.mic +
+      "<span>Voice</span></button>" +
+      '<button type="button" class="btn btn-outline" data-act="open-photo">' +
+      ICONS.camera +
+      "<span>Photo</span></button></div>"
+    );
   }
 
   function datedTitle() {
@@ -1789,6 +1810,7 @@
         ? greeting()
         : prettyDate(dayISO);
     let html = topbar(datedTitle(), esc(sub), dateNavBtns());
+    html += quickEntryBar();
     html += syncNudgeCard();
     if (signedInViaLinkNote && rootCloud() && rootCloud().isSignedIn()) {
       html +=
@@ -1937,6 +1959,7 @@
     html += '<div class="fold-layout journal-fold">';
     html += renderCalendar(iso);
     html += '<div class="fold-main">';
+    html += quickEntryBar();
     html += '<button type="button" class="btn btn-ghost btn-block" style="margin-bottom:14px" data-act="open-favorites">Favorites, recents, copy yesterday</button>';
     html += '<div class="card rings-card"><div class="row" style="margin-bottom:8px"><h2 style="margin:0">Daily totals</h2>';
     html += '<span class="muted tiny">' + (t ? "vs your targets" : "log a profile to see targets") + "</span></div>";
@@ -2684,6 +2707,7 @@
       remain = C.round1(Math.abs(displayWeight(curLb) - displayWeight(t.goalLb)));
     }
     let html = topbar("Weight", "Log a weigh-in and watch the trend.");
+    html += quickEntryBar();
     html += '<div class="stat-grid">';
     html += '<div class="stat"><div class="lbl">Latest</div><div class="val">' + currentDisp + ' <span class="tiny muted">' + unit + "</span></div></div>";
     html += '<div class="stat"><div class="lbl">7-day average</div><div class="val">' + (avg != null ? avg : "—") + ' <span class="tiny muted">' + unit + "</span></div></div>";
@@ -3413,6 +3437,8 @@
     else if (s.type === "gym-form") inner += (ensureGymUI() && ensureGymUI().renderFormSheet ? ensureGymUI().renderFormSheet() : "<h2>Form</h2>");
     else if (s.type === "sign-in") inner += sheetSignIn();
     else if (s.type === "sync-conflict") inner += sheetSyncConflict();
+    else if (s.type === "voice") inner += sheetVoice();
+    else if (s.type === "photo") inner += sheetPhoto();
     else inner += "<h2>Hmm</h2><p>Something went missing.</p>";
     return '<div class="backdrop" data-act="close-sheet"></div><div class="sheet" role="dialog" aria-modal="true">' + inner + "</div>";
   }
@@ -3787,6 +3813,13 @@
       html += '<button class="btn btn-ghost btn-block" data-act="send-otp"' + (authBusy ? " disabled" : "") + ">" + (authBusy ? "Sending…" : "Resend link") + "</button>";
       html += '<button class="btn btn-ghost btn-block" data-act="signin-code">Have a code?</button>';
       html += '<button class="btn btn-ghost btn-block" data-act="signin-email">Use a different email</button>';
+    } else if (step === "password") {
+      html += '<p class="hint" style="margin-top:0">Create an account or sign in with email and password. Magic link still works if you prefer.</p>';
+      html += '<label class="field">Email<input id="auth-email" type="email" inputmode="email" autocomplete="email" value="' + esc(s.email || "") + '"></label>';
+      html += '<label class="field">Password<input id="auth-password" type="password" autocomplete="current-password"></label>';
+      html += '<button class="btn btn-primary btn-block" data-act="password-signin"' + (authBusy ? " disabled" : "") + ">" + (authBusy ? "Signing in…" : "Sign in") + "</button>";
+      html += '<button class="btn btn-outline btn-block" data-act="password-signup"' + (authBusy ? " disabled" : "") + ">Create account</button>";
+      html += '<button class="btn btn-ghost btn-block" data-act="signin-email">Use a magic link instead</button>';
     } else {
       html += '<p class="hint" style="margin-top:0">If your email includes a 6-digit code, enter it here. Default emails only have a link — that’s okay, use the link instead.</p>';
       html += '<label class="field">Code<input id="auth-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="[0-9]*" placeholder="123456"></label>';
@@ -3794,7 +3827,105 @@
       html += '<button class="btn btn-ghost btn-block" data-act="signin-check">Back to the email link</button>';
       html += '<button class="btn btn-ghost btn-block" data-act="signin-email">Use a different email</button>';
     }
+    if (step !== "password") html += '<button class="btn btn-outline btn-block" data-act="signin-password">Use email and password</button>';
     html += '<p class="disclaimer" style="margin-top:14px">Optional. Your journal already lives on this phone, even if you skip this.</p>';
+    return html;
+  }
+
+  function sheetVoice() {
+    const s = sheet || {};
+    const parsed = s.parsed;
+    let html = "<h2>Log by voice</h2>";
+    html += '<p class="hint" style="margin-top:0">Say a meal, a set, a weigh-in, or a rest timer. You’ll confirm before anything is saved.</p>';
+    if (s.error) html += '<div class="note">' + esc(s.error) + "</div>";
+    html += '<label class="field">What you said<textarea id="voice-text" rows="3" placeholder="two eggs and a slice of toast for breakfast">' + esc(s.text || "") + "</textarea></label>";
+    html += '<div class="btn-row"><button class="btn btn-primary" data-act="voice-listen"' + (s.busy ? " disabled" : "") + ">" + (s.busy ? "Listening…" : "Mic") + "</button>";
+    html += '<button class="btn btn-outline" data-act="voice-parse">Preview</button></div>';
+    if (!(window.PPNative && window.PPNative.speechAvailable())) {
+      html += '<p class="note">This browser can’t hear speech. Type the same phrase and tap Preview.</p>';
+    }
+    if (parsed) html += voicePreviewHtml(parsed);
+    return html;
+  }
+
+  function voicePreviewHtml(parsed) {
+    let html = '<div class="card" style="margin-top:12px"><h2>Confirm</h2>';
+    if (parsed.source === "ai") html += '<p class="tiny muted">AI estimate — edit anything that looks off.</p>';
+    if (parsed.kind === "food") {
+      html += mealSelect(parsed.meal || "snack");
+      (parsed.items || []).forEach((it, i) => {
+        html += '<div class="voice-item"><label class="field">Food<input class="voice-food" data-i="' + i + '" value="' + esc(it.name) + '"></label>';
+        html += '<label class="field">Grams<input class="voice-grams" data-i="' + i + '" type="number" inputmode="decimal" value="' + esc(it.grams) + '"></label>';
+        html += '<p class="tiny muted">' + (it.matched ? "Matched the offline food list." : "No exact match — edit the name or grams.") + "</p></div>";
+      });
+    } else if (parsed.kind === "set") {
+      html += '<label class="field">Exercise<input id="voice-ex" value="' + esc(parsed.exerciseName || "") + '"></label>';
+      html += '<div class="grid-2"><label class="field">Weight<input id="voice-w" type="number" inputmode="decimal" value="' + esc(parsed.weight) + '"></label>';
+      html += '<label class="field">Reps<input id="voice-r" type="number" inputmode="numeric" value="' + esc(parsed.reps) + '"></label></div>';
+    } else if (parsed.kind === "weight") {
+      html += '<label class="field">Weight<input id="voice-weight" type="number" inputmode="decimal" value="' + esc(parsed.weight) + '"></label>';
+    } else if (parsed.kind === "rest") {
+      html += '<label class="field">Seconds<input id="voice-rest" type="number" inputmode="numeric" value="' + esc(parsed.seconds) + '"></label>';
+    } else if (parsed.kind === "mat") {
+      html += '<p class="soft">Mat session · ' + esc(parsed.sessionKind) + " · " + parsed.durationMin + " min · " + parsed.rounds + " rounds</p>";
+    } else {
+      html += '<p class="soft">Couldn’t tell what to log. Edit the text and preview again.</p>';
+    }
+    if (parsed.kind !== "unknown") html += '<button class="btn btn-primary btn-block" data-act="voice-save">Save</button>';
+    html += "</div>";
+    return html;
+  }
+
+  function sheetPhoto() {
+    const s = sheet || {};
+    const access = geminiAccess();
+    let html = "<h2>Log by photo</h2>";
+    html += '<p class="hint" style="margin-top:0">Meal photos estimate foods and macros. Label photos read serving size. Workout photos turn a board into sets. Barcode scanning stays on Log a food.</p>';
+    html += '<div class="chip-wrap">';
+    [["meal", "Meal"], ["label", "Nutrition label"], ["workout", "Workout"]].forEach((pair) => {
+      html += '<button type="button" class="chip' + ((s.kind || "meal") === pair[0] ? " on" : "") + '" data-act="photo-kind" data-k="' + pair[0] + '">' + pair[1] + "</button>";
+    });
+    html += "</div>";
+    if (!access.key) {
+      html += '<div class="note">Photo estimates need a Google AI Studio key. Add one in You → Meal ideas. Built-in logging still works offline.</div>';
+    }
+    if (s.error) html += '<div class="note">' + esc(s.error) + "</div>";
+    html += '<label class="btn btn-primary btn-block" style="margin-top:10px">Take a photo<input type="file" id="photo-capture" accept="image/*" capture="environment" hidden></label>';
+    html += '<label class="btn btn-ghost btn-block">Choose a photo<input type="file" id="photo-pick" accept="image/*" hidden></label>';
+    if (s.preview) html += '<img class="photo-preview" alt="Selected photo" src="' + s.preview + '">';
+    if (s.busy) html += '<p class="soft">Reading the photo…</p>';
+    if (s.result) html += photoPreviewHtml(s.result);
+    return html;
+  }
+
+  function photoPreviewHtml(result) {
+    let html = '<div class="card" style="margin-top:12px"><h2>Confirm estimate</h2>';
+    html += '<p class="tiny muted">AI estimate — check portions and macros before saving.</p>';
+    if (result.kind === "meal") {
+      html += mealSelect(result.meal || "snack");
+      (result.items || []).forEach((it, i) => {
+        html += '<div class="voice-item"><label class="field">Food<input class="photo-food" data-i="' + i + '" value="' + esc(it.name) + '"></label>';
+        html += '<div class="grid-2"><label class="field">Grams<input class="photo-grams" data-i="' + i + '" type="number" value="' + esc(it.grams) + '"></label>';
+        html += '<label class="field">kcal<input class="photo-kcal" data-i="' + i + '" type="number" value="' + esc(it.kcal) + '"></label></div></div>';
+      });
+    } else if (result.kind === "label") {
+      html += '<label class="field">Name<input id="photo-label-name" value="' + esc(result.name) + '"></label>';
+      html += '<label class="field">Serving<input id="photo-label-serv" value="' + esc(result.servingName) + '"></label>';
+      html += '<div class="grid-2"><label class="field">Grams<input id="photo-label-g" type="number" value="' + esc(result.servingGrams) + '"></label>';
+      html += '<label class="field">kcal<input id="photo-label-k" type="number" value="' + esc(result.kcal) + '"></label></div>';
+      html += '<div class="grid-2"><label class="field">Protein<input id="photo-label-p" type="number" value="' + esc(result.protein) + '"></label>';
+      html += '<label class="field">Carbs<input id="photo-label-c" type="number" value="' + esc(result.carbs) + '"></label></div>';
+      html += '<label class="field">Fat<input id="photo-label-f" type="number" value="' + esc(result.fat) + '"></label>';
+    } else if (result.kind === "workout") {
+      html += '<label class="field">Workout name<input id="photo-wo-name" value="' + esc(result.name) + '"></label>';
+      (result.exercises || []).forEach((ex, i) => {
+        const set = (ex.sets && ex.sets[0]) || {};
+        html += '<div class="voice-item"><label class="field">Exercise<input class="photo-ex" data-i="' + i + '" value="' + esc(ex.name) + '"></label>';
+        html += '<div class="grid-2"><label class="field">Weight<input class="photo-ex-w" data-i="' + i + '" type="number" value="' + esc(set.weight) + '"></label>';
+        html += '<label class="field">Reps<input class="photo-ex-r" data-i="' + i + '" type="number" value="' + esc(set.reps) + '"></label></div></div>';
+      });
+    }
+    html += '<button class="btn btn-primary btn-block" data-act="photo-save">Save</button></div>';
     return html;
   }
 
@@ -3837,10 +3968,12 @@
         recipes: state.recipes,
         customFoods: state.customFoods,
         favorites: state.favorites,
+        recentsHidden: state.recentsHidden,
         plan: state.plan,
         settings: state.settings,
         achievements: state.achievements,
         gym: state.gym || (window.PPGym ? window.PPGym.emptyGym() : null),
+        tombstones: state.tombstones || {},
       },
       null,
       2
@@ -3907,6 +4040,7 @@
     next.settings = Object.assign({ theme: "dark", palette: "midnight" }, obj.settings || {});
     next.achievements = Object.assign({ unlocked: {}, seen: {} }, obj.achievements || {});
     next.gym = window.PPGym ? window.PPGym.migrateGym(obj.gym) : obj.gym || null;
+    next.tombstones = obj.tombstones || {};
     if (next.gym && window.PPGym) next.gym.prs = window.PPGym.computePrs(next.gym);
     state = next;
     saveState();
@@ -4180,6 +4314,15 @@
         }
       });
     }
+    ["photo-capture", "photo-pick"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener("change", () => {
+        const file = el.files && el.files[0];
+        if (file) handlePhotoFile(file);
+        el.value = "";
+      });
+    });
     ["barcode-photo", "barcode-photo-pick"].forEach((id) => {
       const el = document.getElementById(id);
       if (!el) return;
@@ -4416,6 +4559,317 @@
         }
       });
   }
+  function foodListForParse() {
+    return allFoods();
+  }
+
+  async function listenVoice() {
+    if (!sheet || sheet.type !== "voice") return;
+    sheet.busy = true;
+    sheet.error = "";
+    render();
+    try {
+      if (!window.PPNative || !window.PPNative.speechAvailable()) throw new Error("Speech isn’t available here. Type the phrase instead.");
+      const heard = await window.PPNative.startSpeech({ timeoutMs: 8000 });
+      sheet.busy = false;
+      sheet.text = heard.text || "";
+      if (!sheet.text) sheet.error = "Didn’t catch that. Try again or type it.";
+      else await parseVoiceText();
+    } catch (err) {
+      sheet.busy = false;
+      sheet.error = err.message || "Could not hear that.";
+      render();
+    }
+  }
+
+  async function parseVoiceText() {
+    if (!sheet || sheet.type !== "voice") return;
+    const box = document.getElementById("voice-text");
+    sheet.text = (box && box.value) || sheet.text || "";
+    const ctx = {
+      foods: foodListForParse(),
+      meal: "snack",
+      units: state.profile && state.profile.units,
+      gym: window.PPGym,
+    };
+    let parsed = window.PPVoice ? window.PPVoice.parse(sheet.text, ctx) : { kind: "unknown" };
+    if (parsed.kind === "unknown") {
+      const key = geminiAccess().key;
+      if (key && window.PPVoice) parsed = await window.PPVoice.parseWithAi(sheet.text, ctx, key);
+    }
+    sheet.parsed = parsed;
+    sheet.error = parsed.kind === "unknown" ? "Couldn’t match that to a food, lift, weigh-in, or timer." : "";
+    render();
+  }
+
+  function saveVoiceParsed() {
+    if (!sheet || !sheet.parsed) return;
+    const p = sheet.parsed;
+    if (p.kind === "food") {
+      const mealEl = document.getElementById("s-meal");
+      const meal = (mealEl && mealEl.value) || p.meal || "snack";
+      document.querySelectorAll(".voice-food").forEach((inp) => {
+        const i = Number(inp.getAttribute("data-i"));
+        if (p.items[i]) p.items[i].name = inp.value;
+      });
+      document.querySelectorAll(".voice-grams").forEach((inp) => {
+        const i = Number(inp.getAttribute("data-i"));
+        if (p.items[i]) p.items[i].grams = Number(inp.value) || p.items[i].grams;
+      });
+      (p.items || []).forEach((it) => {
+        const food = it.food || (window.PPVoice && window.PPVoice.matchFood(it.name, foodListForParse()));
+        if (food) addEntry(dayISO, meal, entryFromFood(food, it.grams, { note: p.source === "ai" ? "Voice · estimate" : "Voice" }));
+        else {
+          addEntry(dayISO, meal, {
+            id: uid("e"),
+            name: it.name,
+            grams: it.grams,
+            kcal: 0,
+            protein: 0,
+            carbs: 0,
+            fat: 0,
+            kind: "food",
+            note: "Voice · unmatched, edit macros",
+            estimate: true,
+          });
+        }
+      });
+      dismissSheet();
+      toast("Logged from voice.");
+      render();
+      return;
+    }
+    if (p.kind === "weight") {
+      const w = Number((document.getElementById("voice-weight") || {}).value || p.weight);
+      const date = C.localISODate();
+      state.weights = (state.weights || []).filter((x) => x.date !== date);
+      state.weights.push({ date: date, weight: w, updatedAt: new Date().toISOString() });
+      saveState();
+      dismissSheet();
+      toast("Weigh-in saved.");
+      render();
+      return;
+    }
+    if (p.kind === "rest") {
+      const sec = Number((document.getElementById("voice-rest") || {}).value || p.seconds);
+      ensureGym();
+      const ui = ensureGymUI();
+      if (ui && ui.startRest) ui.startRest(sec);
+      dismissSheet();
+      toast("Rest timer started.");
+      render();
+      return;
+    }
+    if (p.kind === "set") {
+      ensureGym();
+      const g = state.gym;
+      const name = ((document.getElementById("voice-ex") || {}).value || p.exerciseName || "").trim();
+      const weight = Number((document.getElementById("voice-w") || {}).value || p.weight);
+      const reps = Number((document.getElementById("voice-r") || {}).value || p.reps);
+      const ex = (window.PPVoice && window.PPVoice.findExercise(name, window.PPGym)) || window.PPGym.findExercise(p.exerciseId);
+      if (!g.activeWorkout) g.activeWorkout = window.PPGym.startEmptyWorkout(C.localISODate());
+      const id = (ex && ex.id) || "custom-voice";
+      if (!ex) {
+        g.customExercises = g.customExercises || [];
+        if (!g.customExercises.some((c) => c.id === id)) {
+          g.customExercises.push({ id: id, name: name || "Voice lift", muscle: "Full body", equipment: "bodyweight", setup: "Set up with a stable base.", cue: "Move with control.", avoid: "Don't rush the reps.", why: "Logged from voice." });
+        }
+      }
+      window.PPGym.addExerciseToWorkout(g, g.activeWorkout, ex ? ex.id : id, 1);
+      const block = g.activeWorkout.exercises[g.activeWorkout.exercises.length - 1];
+      if (block && block.sets && block.sets[0]) {
+        block.sets[0].weight = weight;
+        block.sets[0].reps = reps;
+        block.sets[0].done = true;
+      }
+      saveState();
+      dismissSheet();
+      tab = "gym";
+      gymView = "live";
+      toast("Set logged.");
+      render();
+      return;
+    }
+    if (p.kind === "mat" && window.PPBjj) {
+      ensureGym();
+      window.PPBjj.logMatSession(state.gym, {
+        date: C.localISODate(),
+        kind: p.sessionKind,
+        durationMin: p.durationMin,
+        rounds: p.rounds,
+        intensity: p.intensity,
+        notes: p.notes || p.text,
+      });
+      saveState();
+      dismissSheet();
+      toast("Mat session logged.");
+      render();
+    }
+  }
+
+  async function handlePhotoFile(file) {
+    if (!sheet || sheet.type !== "photo") return;
+    const access = geminiAccess();
+    if (!access.key) {
+      sheet.error = "Add a Google AI Studio key in You before reading photos.";
+      render();
+      return;
+    }
+    sheet.busy = true;
+    sheet.error = "";
+    render();
+    try {
+      const image = await window.PPPhoto.downscale(file);
+      sheet.preview = image.dataUrl || "";
+      const analyzed = await window.PPPhoto.analyze(sheet.kind || "meal", image, access.key);
+      sheet.result = window.PPPhoto.mapResult(sheet.kind || "meal", analyzed.data, { foods: foodListForParse(), gym: window.PPGym });
+      sheet.busy = false;
+      render();
+    } catch (err) {
+      sheet.busy = false;
+      sheet.error = err.message || "Could not read that photo.";
+      render();
+    }
+  }
+
+  function savePhotoResult() {
+    if (!sheet || !sheet.result) return;
+    const r = sheet.result;
+    if (r.kind === "meal") {
+      const mealEl = document.getElementById("s-meal");
+      const meal = (mealEl && mealEl.value) || r.meal || "snack";
+      document.querySelectorAll(".photo-food").forEach((inp) => {
+        const i = Number(inp.getAttribute("data-i"));
+        if (r.items[i]) r.items[i].name = inp.value;
+      });
+      document.querySelectorAll(".photo-grams").forEach((inp) => {
+        const i = Number(inp.getAttribute("data-i"));
+        if (r.items[i]) r.items[i].grams = Number(inp.value) || r.items[i].grams;
+      });
+      document.querySelectorAll(".photo-kcal").forEach((inp) => {
+        const i = Number(inp.getAttribute("data-i"));
+        if (r.items[i]) r.items[i].kcal = Number(inp.value) || r.items[i].kcal;
+      });
+      (r.items || []).forEach((it) => {
+        const food = it.food || (window.PPVoice && window.PPVoice.matchFood(it.name, foodListForParse()));
+        if (food) addEntry(dayISO, meal, entryFromFood(food, it.grams, { note: "Photo estimate", estimate: true }));
+        else {
+          addEntry(dayISO, meal, {
+            id: uid("e"),
+            name: it.name,
+            grams: it.grams,
+            kcal: it.kcal,
+            protein: it.protein,
+            carbs: it.carbs,
+            fat: it.fat,
+            kind: "food",
+            note: "Photo estimate",
+            estimate: true,
+          });
+        }
+      });
+      dismissSheet();
+      toast("Logged photo estimate.");
+      render();
+      return;
+    }
+    if (r.kind === "label") {
+      const name = ((document.getElementById("photo-label-name") || {}).value || r.name).trim();
+      const grams = Number((document.getElementById("photo-label-g") || {}).value || r.servingGrams) || 100;
+      const food = {
+        id: uid("cf"),
+        name: name,
+        serving_name: ((document.getElementById("photo-label-serv") || {}).value || r.servingName),
+        serving_grams: grams,
+        kcal: (Number((document.getElementById("photo-label-k") || {}).value || r.kcal) / grams) * 100,
+        protein: (Number((document.getElementById("photo-label-p") || {}).value || r.protein) / grams) * 100,
+        carbs: (Number((document.getElementById("photo-label-c") || {}).value || r.carbs) / grams) * 100,
+        fat: (Number((document.getElementById("photo-label-f") || {}).value || r.fat) / grams) * 100,
+        kind: "custom",
+        source: "label-photo",
+      };
+      state.customFoods = state.customFoods || [];
+      state.customFoods.push(food);
+      addEntry(dayISO, "snack", entryFromFood(food, grams, { note: "Label photo estimate", estimate: true, portionName: food.serving_name }));
+      dismissSheet();
+      toast("Label saved as a custom food.");
+      render();
+      return;
+    }
+    if (r.kind === "workout") {
+      ensureGym();
+      const g = state.gym;
+      const workout = window.PPGym.startEmptyWorkout(C.localISODate());
+      workout.name = ((document.getElementById("photo-wo-name") || {}).value || r.name);
+      workout.notes = "Photo estimate";
+      document.querySelectorAll(".photo-ex").forEach((inp) => {
+        const i = Number(inp.getAttribute("data-i"));
+        if (r.exercises[i]) r.exercises[i].name = inp.value;
+      });
+      (r.exercises || []).forEach((ex, i) => {
+        const found = window.PPVoice && window.PPVoice.findExercise(ex.name, window.PPGym);
+        const id = (found && found.id) || ex.exerciseId;
+        if (!id) {
+          const cid = uid("cx");
+          g.customExercises.push({ id: cid, name: ex.name, muscle: "Full body", equipment: "bodyweight", setup: "Set up with a stable base.", cue: "Move with control.", avoid: "Don't rush.", why: "Logged from a workout photo." });
+          window.PPGym.addExerciseToWorkout(g, workout, cid, Math.max(1, (ex.sets || []).length));
+        } else {
+          window.PPGym.addExerciseToWorkout(g, workout, id, Math.max(1, (ex.sets || []).length));
+        }
+        const block = workout.exercises[workout.exercises.length - 1];
+        const wEl = document.querySelector('.photo-ex-w[data-i="' + i + '"]');
+        const rEl = document.querySelector('.photo-ex-r[data-i="' + i + '"]');
+        if (block && block.sets && block.sets[0]) {
+          if (wEl) block.sets[0].weight = wEl.value === "" ? "" : Number(wEl.value);
+          if (rEl) block.sets[0].reps = rEl.value === "" ? "" : Number(rEl.value);
+        }
+      });
+      g.activeWorkout = workout;
+      saveState();
+      dismissSheet();
+      tab = "gym";
+      gymView = "live";
+      toast("Workout loaded from photo. Confirm sets, then finish.");
+      render();
+    }
+  }
+
+  function passwordAuth(create) {
+    const cloud = rootCloud();
+    if (!cloud) return;
+    const email = ((document.getElementById("auth-email") || {}).value || (sheet && sheet.email) || "").trim();
+    const password = ((document.getElementById("auth-password") || {}).value || "");
+    authBusy = true;
+    sheet = Object.assign({}, sheet || { type: "sign-in" }, { step: "password", email: email, error: "" });
+    render();
+    const run = create ? cloud.signUpPassword(email, password) : cloud.signInPassword(email, password);
+    run
+      .then((sess) => {
+        if (sess && sess.pending) {
+          authBusy = false;
+          showSheet({ type: "sign-in", step: "check", email: email, error: "" });
+          toast("Check your email to confirm the account.");
+          return null;
+        }
+        return cloud.afterLogin();
+      })
+      .then((result) => {
+        if (!result) return;
+        authBusy = false;
+        syncNudge = false;
+        if (state.settings) state.settings.dismissedSyncNudge = true;
+        saveState({ skipSync: true });
+        if (result.action === "conflict") return;
+        dismissSheet();
+        toast("Signed in. Progress will be saved to the cloud.");
+      })
+      .catch((err) => {
+        authBusy = false;
+        sheet = Object.assign({}, sheet || { type: "sign-in" }, { step: "password", email: email, error: err.message || "Could not sign in." });
+        render();
+      });
+  }
+
   function handleAct(act, el) {
     const today = C.localISODate();
     const ui = ensureGymUI();
@@ -4835,6 +5289,43 @@
       journalCursor = el.getAttribute("data-day");
       dayISO = journalCursor;
       render();
+      return;
+    }
+    if (act === "open-voice") {
+      showSheet({ type: "voice", text: "", parsed: null, error: "", busy: false });
+      return;
+    }
+    if (act === "open-photo") {
+      showSheet({ type: "photo", kind: "meal", error: "", busy: false, result: null, preview: "" });
+      return;
+    }
+    if (act === "photo-kind") {
+      if (sheet) sheet.kind = el.getAttribute("data-k") || "meal";
+      render();
+      return;
+    }
+    if (act === "voice-listen") {
+      listenVoice();
+      return;
+    }
+    if (act === "voice-parse") {
+      parseVoiceText();
+      return;
+    }
+    if (act === "voice-save") {
+      saveVoiceParsed();
+      return;
+    }
+    if (act === "photo-save") {
+      savePhotoResult();
+      return;
+    }
+    if (act === "signin-password") {
+      showSheet({ type: "sign-in", step: "password", email: (sheet && sheet.email) || "", error: "" });
+      return;
+    }
+    if (act === "password-signin" || act === "password-signup") {
+      passwordAuth(act === "password-signup");
       return;
     }
     if (act === "log-food") {
@@ -5513,6 +6004,10 @@
         requestSheetBack();
       }
     });
+    document.addEventListener("visibilitychange", () => {
+      const ui = ensureGymUI();
+      if (ui && state.gym && state.gym.rest) ui.tickRest();
+    });
     window.addEventListener("beforeinstallprompt", (e) => {
       e.preventDefault();
       deferredInstall = e;
@@ -5547,6 +6042,7 @@
             next.settings = Object.assign({ theme: "dark", palette: "midnight" }, data.settings || {});
             next.achievements = Object.assign({ unlocked: {}, seen: {} }, data.achievements || {});
             next.gym = window.PPGym ? window.PPGym.migrateGym(data.gym) : data.gym || null;
+            next.tombstones = data.tombstones || {};
             state = next;
             saveState({ skipSync: true });
             applyTheme();

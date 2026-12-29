@@ -26,6 +26,8 @@ Then open `http://<your-computer-ip>:8080` on the phone (same Wi‑Fi). In Chrom
 - **Barcode** — from Log a food, scan with the camera, take a photo, or type the number. A match from the built-in list or Open Food Facts opens with per-serving and per-100 g macros and an editable amount. If it isn’t found, enter the label yourself and the barcode is saved for next time
 - **Foods** — search USDA basics, fast-food restaurant items, and name-brand grocery products (with brand, serving size, and type badges); filter All / Restaurants / Grocery / Basic; optional online search and barcode lookup; add/import your own
 - **Gym** — goal-based weekly plans (cut, bulk, strength, recomp, athletic), optional sport or interest focus (hunting, football, golf, Jiu-Jitsu, and more), suggested single sessions you can start or save, live set logging with warm-up ramps, supersets, and previous-session prefill, rest timer, screen wake lock, weekly muscle volume, post-workout summary, strength trend charts, plate calculator, exercise library and swaps, PRs / estimated 1RM, strength goals, optional tape measurements, and cardio. Body-weight numbers come from the Weight tab. An optional training-day macro bump can raise Today’s targets.
+- **Voice & photo** — mic and photo buttons on Today and Journal. Voice uses on-device speech when the browser (or the native wrapper) can hear you, then a local parser with an editable confirm step. Photos of meals, nutrition labels, or whiteboards use your Gemini key and are marked as estimates.
+- **BJJ** — multi-week strength blocks that schedule around your mat days, partner drills with separate loads, and mat-session logging that counts toward weekly training load.
 - **Weight** — weigh-ins, trend chart, 7-day average, progress to goal, and optional tape measurements
 - **Plan** — weekly weight milestones at the pace you pick, habit checkoffs, gym sessions this week, and awards
 - **You** (profile icon) — targets, units, light/dark theme, JSON backup import/export, and an optional Google AI Studio key for meal ideas
@@ -81,7 +83,7 @@ The trophy in the header (and a section on **Plan**) opens streaks and badges. L
 
 ## Cloud backup (optional)
 
-The app works fully offline on your phone with no account. If you want a cloud backup, sign in with email from **You** (or the short prompt after setup). You’ll get a 6-digit code — that’s more reliable on iPhone than a sign-in link, which often opens Safari instead of the installed app.
+The app works fully offline on your phone with no account. If you want a cloud backup, sign in with email from **You** (or the short prompt after setup). You can use a magic link, a 6-digit code, or email and password. After the first-login choice, later syncs merge per record (journal entries, weigh-ins, gym sessions, mat sessions) and queue while offline.
 
 Setup for the hosted copy is in `supabase/SETUP.md` (SQL, Auth site URL, and the email template). Your journal, plan, gym log, and awards sync; the food databases stay on the device (online search results are cached locally, not synced).
 
@@ -123,6 +125,10 @@ node tests/test_suggest.js
 node tests/test_favorites.js
 node tests/test_scaler.js
 node tests/test_gym.js
+node tests/test_voice.js
+node tests/test_photo.js
+node tests/test_rest_notify.js
+node tests/test_bjj.js
 python3 tests/test_surprise_ui.py
 python3 tests/test_gym_ui.py
 python3 tests/test_gym_qa.py
