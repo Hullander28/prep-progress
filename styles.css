@@ -1730,6 +1730,40 @@ article.card + article.card, .card + article.card, article.card + .card { margin
 .gym-hist-row { min-height: 52px; }
 .gym-plan-day .name, .gym-hist-row .name, .gym-lib-row .name, .gym-pr-row .name, .gym-goal .name { font-weight: 700; }
 .gym-plan-day .meta, .gym-hist-row .meta, .gym-lib-row .meta, .gym-pr-row .meta { color: var(--muted); font-size: 0.8rem; }
+.gym-lib-row .why, .gym-suggest-ex .why {
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  margin-top: 4px;
+  line-height: 1.35;
+}
+.gym-suggest-card .pill { flex-shrink: 0; }
+.gym-suggest-list { margin-top: 8px; }
+.gym-suggest-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  border-top: 1px solid var(--line);
+  padding: 6px 0;
+}
+.gym-suggest-line > span:first-child { flex: 1; min-width: 0; font-weight: 650; }
+.gym-suggest-ex { align-items: flex-start; }
+.gym-nav .chip { min-height: 44px; }
+.gym-vol-row { margin-top: 10px; }
+.gym-vol-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.gym-vol-bar { margin-top: 4px; }
+.gym-vol-bar.fresh > span { background: var(--muted); }
+.gym-vol-bar.light > span { background: var(--accent-2); }
+.gym-vol-bar.trained > span { background: var(--sage); }
+.gym-vol-bar.high > span { background: var(--gold); }
+.gym-ex-card.gym-superset {
+  border-left: 3px solid var(--accent);
+  padding-left: 12px;
+}
+.gym-ss-badge { background: var(--accent-soft); color: var(--accent-2); }
+.gym-set.warmup { opacity: 0.88; }
+.gym-set.warmup .gym-set-n { color: var(--muted); }
+.gym-summary-card .stat-grid { margin-top: 4px; }
 .gym-tool-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .gym-tool-grid .btn { min-height: 48px; }
 .gym-set-head, .gym-set {
