@@ -18,7 +18,15 @@ assert.ok(G.findExercise("bench"));
 assert.strictEqual(G.findExercise("bench").muscle, "Chest");
 G.LIBRARY.forEach((ex) => {
   assert.ok(ex.setup && ex.cue && ex.avoid, "cues for " + ex.id);
+  assert.ok(ex.why, "why for " + ex.id);
+  assert.ok(ex.primary, "primary for " + ex.id);
+  const form = G.formFor(ex.id);
+  assert.ok(form.setup && form.cue && form.avoid && form.why, "form sheet for " + ex.id);
 });
+assert.ok(G.SPORTS.length >= 13, "sport list");
+assert.ok(G.findExercise("w-step-up"));
+assert.ok(G.findExercise("pallof"));
+assert.ok(G.findExercise("dead-hang"));
 const benchForm = G.formFor("bench");
 assert.ok(benchForm.cue && benchForm.secondary.indexOf("Triceps") >= 0);
 
@@ -27,9 +35,45 @@ assert.ok(swaps.some((x) => x.id === "db-bench"), "bench swaps to db bench");
 assert.ok(swaps.some((x) => x.id === "machine-chest" || x.id === "pushup"));
 
 const home = G.libraryFiltered({ equipment: "home" });
-assert.ok(home.every((x) => x.equipment === "bodyweight" || x.kind === "cardio"));
+assert.ok(home.every((x) => x.equipment === "bodyweight" || x.equipment === "band" || x.kind === "cardio"));
 assert.ok(home.some((x) => x.id === "pushup"));
 assert.ok(!home.some((x) => x.id === "bench"));
+
+const hunting = G.libraryFiltered({ sport: "hunting" });
+assert.ok(hunting.length >= 8, "hunting filter " + hunting.length);
+assert.ok(hunting.every((x) => (x.sports || []).indexOf("hunting") >= 0));
+assert.ok(hunting.some((x) => x.id === "w-step-up" || x.id === "ruck" || x.id === "farmer"));
+
+const cutLib = G.libraryFiltered({ goal: "cut" });
+assert.ok(cutLib.length >= 8);
+assert.ok(cutLib.every((x) => (x.goals || []).indexOf("cut") >= 0));
+
+["gym", "dumbbells", "home"].forEach((eq) => {
+  G.SPORTS.forEach((sport) => {
+    const sessions = G.suggestedWorkouts({ goal: "athletic", sport: sport.id, equipment: eq });
+    assert.ok(sessions.length >= 3, sport.id + " sessions");
+    sessions.forEach((session) => {
+      assert.ok(session.why && session.targets && session.durationMin >= 20, session.name);
+      assert.ok(session.exercises.length >= 3, session.name + " " + eq);
+      session.exercises.forEach((ex) => {
+        const lib = G.findExercise(ex.exerciseId);
+        assert.ok(lib, ex.exerciseId);
+        assert.ok(lib.setup && lib.cue && lib.avoid && lib.why, lib.id);
+      });
+    });
+  });
+});
+
+const golfHome = G.suggestedWorkouts({ goal: "recomp", sport: "golf", equipment: "home" });
+assert.ok(golfHome[0].exercises.every((ex) => {
+  const lib = G.findExercise(ex.exerciseId);
+  return lib.equipment === "bodyweight" || lib.equipment === "band" || lib.kind === "cardio";
+}));
+
+const sportPlan = G.generatePlan({ goal: "recomp", sport: "hunting", daysPerWeek: 4, equipment: "gym", today: "2026-12-28" });
+assert.strictEqual(sportPlan.sport, "hunting");
+assert.ok(sportPlan.name.indexOf("Hunting") >= 0);
+assert.ok(sportPlan.days.some((d) => d.exercises.some((ex) => ["w-step-up", "ruck", "suitcase", "farmer", "step-up"].indexOf(ex.exerciseId) >= 0)));
 
 [2, 3, 4, 5, 6].forEach((n) => {
   const plan = G.generatePlan({ goal: "recomp", daysPerWeek: n, equipment: "gym", today: "2026-12-28" });
@@ -140,8 +184,22 @@ assert.ok(converted.workouts[0].exercises[0].sets[0].weight < 135);
 const empty = G.migrateGym(null);
 assert.ok(Array.isArray(empty.workouts));
 assert.strictEqual(empty.settings.restDefault, 90);
+assert.strictEqual(empty.settings.lastSport, "");
 const same = { workouts: [] };
 assert.strictEqual(G.migrateGym(same), same, "migrate in place");
+assert.strictEqual(same.settings.lastSport, "");
+
+const started = G.startWorkoutFromPlan(G.emptyGym(), G.suggestionAsDay(G.suggestedWorkouts({ goal: "cut", sport: "running", equipment: "gym" })[0]), "2026-12-29", "us");
+assert.ok(started.activeWorkout && started.activeWorkout.exercises.length >= 3);
+
+let saved = G.saveSuggestionToPlan(G.emptyGym(), G.suggestedWorkouts({ goal: "strength", sport: "football", equipment: "gym" })[0], { today: "2026-12-29" });
+assert.ok(saved.plan && saved.plan.days.length === 1);
+assert.ok(saved.plan.days[0].exercises.length >= 3);
+saved.settings.lastSport = "football";
+const packed = JSON.parse(JSON.stringify({ gym: saved }));
+const restored = G.migrateGym(packed.gym);
+assert.strictEqual(restored.settings.lastSport, "football");
+assert.strictEqual(restored.plan.sport, "football");
 
 const custom = G.emptyCustomPlan({ daysPerWeek: 3, today: "2026-12-28" });
 assert.strictEqual(custom.days.length, 3);

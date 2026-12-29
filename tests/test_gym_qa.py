@@ -122,6 +122,33 @@ def run_flow(page, label):
         page.locator("[data-act='back-tab']").click()
         page.wait_for_selector(".gym-hero")
 
+    page.locator("[data-act='gym-view'][data-view='suggested']").first.click()
+    page.wait_for_selector("text=Suggested")
+    page.locator("[data-act='gym-draft'][data-k='goal'][data-v='athletic']").click()
+    page.locator("[data-act='gym-draft'][data-k='sport'][data-v='hunting']").click()
+    page.wait_for_selector("text=Ruck legs")
+    page.wait_for_selector("text=Targets:")
+    assert page.locator("[data-act='gym-start-suggest']").count() >= 1
+    page.locator("[data-act='gym-start-suggest']").first.click()
+    page.wait_for_selector(".gym-live")
+    page.once("dialog", lambda d: d.accept())
+    page.locator("[data-act='gym-discard']").click()
+    page.wait_for_selector(".gym-hero")
+    page.locator("[data-act='gym-view'][data-view='suggested']").first.click()
+    page.wait_for_selector("text=Ruck legs")
+    page.locator(".gym-suggest-card .gym-info").first.click()
+    page.wait_for_selector("text=Setup")
+    page.wait_for_selector("text=Why it helps")
+    page.evaluate("""() => document.querySelector('.backdrop[data-act="close-sheet"]').click()""")
+    page.locator("[data-act='gym-lib-sport'], [data-act='gym-view'][data-view='library']").last.click()
+    page.wait_for_selector("#gym-lib-q")
+    page.locator("[data-act='gym-lib-sport'][data-v='golf']").click()
+    page.wait_for_selector(".gym-lib-row .why")
+    golf_ids = page.evaluate("() => window.PPGym.libraryFiltered({sport:'golf'}).map(x => x.id)")
+    assert "pallof" in golf_ids or "open-book" in golf_ids
+    page.locator("[data-act='back-tab']").click()
+    page.wait_for_selector(".gym-hero")
+
     page.locator("[data-act='gym-view'][data-view='setup']").first.click()
     page.locator("[data-act='gym-draft'][data-k='goal'][data-v='strength']").click()
     page.locator("[data-act='gym-draft'][data-k='days'][data-v='4']").click()
@@ -281,10 +308,13 @@ def run_flow(page, label):
 
     backup = page.evaluate("() => JSON.parse(window.PPApp.backupJSON())")
     assert backup.get("gym") and backup["gym"]["workouts"]
+    assert backup["gym"]["settings"].get("lastSport") in ("hunting", "golf", "football", "")
     packed = page.evaluate("() => window.PPCloud.packState(window.PPApp.getState())")
     assert packed.get("gym"), packed.keys()
     page.evaluate("(b) => window.PPApp.importBackup(b)", backup)
     assert page.evaluate("() => window.PPApp.getState().gym.workouts.length") >= 1
+    restored_sport = page.evaluate("() => window.PPApp.getState().gym.settings.lastSport")
+    assert restored_sport in ("hunting", "golf", "")
     old = {
         "app": "Prep & Progress",
         "version": 2,
@@ -320,7 +350,7 @@ def check_sw():
     ]
     missing = [n for n in needed if n not in SW]
     assert not missing, missing
-    assert "pp-v16-" in SW
+    assert "pp-v17-" in SW
 
 
 def main():
@@ -369,6 +399,17 @@ def main():
                     tab_ok(page, f"{name}-{theme}")
                     page.evaluate("() => window.PPApp.setTab('gym')")
                     page.wait_for_selector("text=Body weight")
+                    page.locator("[data-act='gym-view'][data-view='suggested']").first.click()
+                    page.wait_for_selector("text=Suggested")
+                    page.locator("[data-act='gym-draft'][data-k='sport'][data-v='tennis']").click()
+                    page.wait_for_selector("[data-act='gym-start-suggest']")
+                    overflow = page.evaluate("""() => {
+                      const nav = document.querySelector('.gym-nav');
+                      return nav ? nav.scrollWidth - nav.clientWidth : 0;
+                    }""")
+                    assert overflow >= 0
+                    page.locator("[data-act='back-tab']").click()
+                    page.wait_for_selector(".gym-hero")
                     page.locator("[data-act='gym-start-empty']").click()
                     page.wait_for_selector(".gym-live")
                     page.locator("[data-act='gym-add-live-ex']").click()

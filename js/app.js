@@ -136,7 +136,7 @@
   let gymView = "home";
   let gymFocus = "";
   let gymPickMode = null;
-  let gymDraft = { goal: "recomp", days: 4, equipment: "gym", q: "", muscle: "all", libEq: "all", plateTarget: "", bar: "" };
+  let gymDraft = { goal: "recomp", sport: "", days: 4, equipment: "gym", q: "", muscle: "all", libEq: "all", libGoal: "all", libSport: "all", plateTarget: "", bar: "" };
   let gymUI = null;
   let restLoop = 0;
 
@@ -5518,10 +5518,11 @@
       deferredInstall = e;
     });
     ensureGym();
-    if (state.gym && state.gym.plan) {
+    if (state.gym && state.gym.settings) {
       gymDraft.goal = state.gym.settings.lastGoal || gymDraft.goal;
       gymDraft.days = state.gym.settings.lastDays || gymDraft.days;
       gymDraft.equipment = state.gym.settings.lastEquipment || gymDraft.equipment;
+      gymDraft.sport = state.gym.settings.lastSport || "";
     }
     if (state.profile && !state.plan) {
       const t = targets();

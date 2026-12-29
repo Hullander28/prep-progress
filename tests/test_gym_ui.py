@@ -78,6 +78,24 @@ def main():
             assert page.locator("text=Latest").first.is_visible()
             page.screenshot(path=str(SCREEN / "gym.png"), full_page=False)
 
+            page.locator("[data-act='gym-view'][data-view='suggested']").first.click()
+            page.wait_for_selector("text=Suggested")
+            page.locator("[data-act='gym-draft'][data-k='sport'][data-v='basketball']").click()
+            page.wait_for_selector("text=Jump and land")
+            page.locator("[data-act='gym-save-suggest']").first.click()
+            page.wait_for_selector("text=Edit plan")
+            saved = page.evaluate("() => window.PPApp.getState().gym")
+            assert saved["plan"] and saved["plan"]["days"][0]["exercises"], saved["plan"]
+            assert saved["settings"]["lastSport"] == "basketball"
+            page.locator("[data-act='back-tab']").click()
+            page.wait_for_selector("text=Weekly plan")
+            page.locator("[data-act='gym-view'][data-view='suggested']").first.click()
+            page.locator("[data-act='gym-start-suggest']").first.click()
+            page.wait_for_selector(".gym-live")
+            page.once("dialog", lambda dialog: dialog.accept())
+            page.locator("[data-act='gym-discard']").click()
+            page.wait_for_selector("text=Weekly plan")
+
             page.locator("[data-act='gym-view'][data-view='setup']").first.click()
             page.wait_for_selector("text=Build a plan")
             page.locator("[data-act='gym-draft'][data-k='goal'][data-v='strength']").click()
@@ -156,6 +174,9 @@ def main():
 
             backup = page.evaluate("() => JSON.parse(window.PPApp.backupJSON())")
             assert backup.get("gym") and backup["gym"]["workouts"], backup.keys()
+            assert backup["gym"]["settings"]["lastSport"] == "basketball"
+            packed = page.evaluate("() => window.PPCloud.packState(window.PPApp.getState())")
+            assert packed["gym"]["settings"]["lastSport"] == "basketball"
 
             # Narrow phone + fold inner widths, plus a dark palette
             page.set_viewport_size({"width": 360, "height": 740})

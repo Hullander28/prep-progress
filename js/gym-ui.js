@@ -110,6 +110,7 @@
     function gymNav() {
       const items = [
         [gym().plan ? "plan" : "setup", "Plan"],
+        ["suggested", "Suggested"],
         ["library", "Library"],
         ["history", "History"],
         ["goals", "Goals"],
@@ -135,7 +136,7 @@
       let html = '<div class="card gym-hero">';
       html += '<div class="gym-hero-kicker">' + (G.isTrainingDay(g, iso) ? "Training day" : "Rest day") + "</div>";
       html += "<h2>" + (g.plan ? esc(g.plan.name) : "Build your week") + "</h2>";
-      html += '<p class="soft" style="margin:0 0 10px">' + (planned ? "Today: " + esc(planned.name) : g.plan ? "No session scheduled today." : "Pick a goal and we’ll suggest a split.") + "</p>";
+      html += '<p class="soft" style="margin:0 0 10px">' + (planned ? "Today: " + esc(planned.name) : g.plan ? "No session scheduled today." : "Pick a goal or sport and we’ll suggest sessions you can start.") + "</p>";
       html += '<div class="gym-hero-stats">';
       html += '<div><div class="lbl">This week</div><div class="val">' + done + (target ? " / " + target : "") + "</div></div>";
       html += '<div><div class="lbl">Streak</div><div class="val">' + streak.current + "</div></div>";
@@ -171,6 +172,7 @@
         if (planned) html += '<button class="btn btn-primary" data-act="gym-start-planned">Start plan</button>';
         html += '<button class="btn ' + (planned ? "btn-ghost" : "btn-primary") + '" data-act="gym-start-empty">Quick workout</button>';
         html += "</div>";
+        html += '<button class="btn btn-outline btn-block" style="margin-top:10px" data-act="gym-view" data-view="suggested">Suggested workouts</button>';
       }
       html += '<p class="tiny muted" style="margin:10px 0 0">Gym streak ' + streak.current + " · best " + streak.best + " · " + streak.sessions + " sessions logged</p>";
       html += "</div>";
@@ -185,8 +187,9 @@
         });
         html += '<button class="btn btn-ghost btn-block" style="margin-top:10px" data-act="gym-view" data-view="plan">Edit plan</button>';
       } else {
-        html += '<p class="soft">Pick a goal, days per week, and equipment. We’ll suggest a split you can edit.</p>';
+        html += '<p class="soft">Pick a goal, optional sport, days per week, and equipment. We’ll suggest a split you can edit.</p>';
         html += '<button class="btn btn-primary btn-block" data-act="gym-view" data-view="setup">Build a plan</button>';
+        html += '<button class="btn btn-ghost btn-block" data-act="gym-view" data-view="suggested">Browse suggested workouts</button>';
       }
       html += "</div>";
 
@@ -215,6 +218,7 @@
 
       html += '<div class="card"><h2>Tools</h2><div class="gym-tool-grid">';
       html += '<button class="btn btn-outline" data-act="gym-view" data-view="plates">Plate calculator</button>';
+      html += '<button class="btn btn-outline" data-act="gym-view" data-view="suggested">Suggested workouts</button>';
       html += '<button class="btn btn-outline" data-act="gym-view" data-view="library">Exercise library</button>';
       html += '<button class="btn btn-outline" data-act="gym-view" data-view="history">Workout history</button>';
       html += '<button class="btn btn-outline" data-act="gym-view" data-view="measures">Measurements</button>';
@@ -272,10 +276,109 @@
       );
     }
 
+    function sportPicker(selected) {
+      let html = '<h2 style="margin-top:16px">Sport or interest</h2><p class="hint" style="margin-top:0">Optional. We’ll bias sessions toward that sport.</p><div class="chip-wrap">';
+      html += '<button type="button" class="chip' + (!selected ? " on" : "") + '" data-act="gym-draft" data-k="sport" data-v="">General</button>';
+      G.SPORTS.forEach((sport) => {
+        html += '<button type="button" class="chip' + (selected === sport.id ? " on" : "") + '" data-act="gym-draft" data-k="sport" data-v="' + sport.id + '">' + esc(sport.label) + "</button>";
+      });
+      html += "</div>";
+      const meta = G.sportById(selected);
+      if (meta) html += '<p class="hint">' + esc(meta.hint) + "</p>";
+      return html;
+    }
+
+    function persistFocus(draft) {
+      const g = gym();
+      g.settings.lastGoal = draft.goal || g.settings.lastGoal;
+      g.settings.lastDays = Number(draft.days) || g.settings.lastDays;
+      g.settings.lastEquipment = draft.equipment || g.settings.lastEquipment;
+      g.settings.lastSport = draft.sport || "";
+    }
+
+    function suggestedExerciseRows(list, draft) {
+      const g = gym();
+      if (!list.length) return '<p class="soft">No matches for that goal or sport.</p>';
+      return list
+        .map((ex) => {
+          const why = G.whyFor(ex.id, { goal: draft.goal, sport: draft.sport }) || ex.why;
+          return (
+            '<div class="gym-lib-row gym-suggest-ex"><div><div class="name">' +
+            esc(ex.name) +
+            '</div><div class="meta">' +
+            esc(ex.muscle) +
+            " · " +
+            esc(ex.equipment) +
+            "</div>" +
+            (why ? '<div class="why">' + esc(why) + "</div>" : "") +
+            "</div>" +
+            infoBtn(ex.id) +
+            '<button class="btn btn-ghost" data-act="gym-suggest-add" data-id="' +
+            esc(ex.id) +
+            '">Add</button></div>'
+          );
+        })
+        .join("");
+    }
+
+    function renderSuggested() {
+      const g = gym();
+      const draft = host.getGymDraft();
+      const sessions = G.suggestedWorkouts({ goal: draft.goal, sport: draft.sport, equipment: draft.equipment });
+      const exercises = G.suggestedExercises({ gym: g, goal: draft.goal, sport: draft.sport, equipment: draft.libEq === "all" ? draft.equipment : draft.libEq, limit: 16 });
+      let html = top("Suggested", "Sessions and lifts for your goal or sport.");
+      html += gymNav();
+      html += '<div class="card"><h2>Goal</h2><div class="chip-wrap">';
+      G.GOALS.forEach((goal) => {
+        html += '<button type="button" class="chip' + (draft.goal === goal.id ? " on" : "") + '" data-act="gym-draft" data-k="goal" data-v="' + goal.id + '">' + esc(goal.label) + "</button>";
+      });
+      html += "</div>";
+      html += sportPicker(draft.sport);
+      html += '<h2 style="margin-top:16px">Equipment</h2><div class="segmented">';
+      G.EQUIPMENT.forEach((eq) => {
+        html += '<button type="button" class="' + (draft.equipment === eq.id ? "on" : "") + '" data-act="gym-draft" data-k="equipment" data-v="' + eq.id + '">' + esc(eq.label) + "</button>";
+      });
+      html += '</div><h2 style="margin-top:16px">Days per week</h2><div class="segmented">';
+      [2, 3, 4, 5, 6].forEach((n) => {
+        html += '<button type="button" class="' + (Number(draft.days) === n ? "on" : "") + '" data-act="gym-draft" data-k="days" data-v="' + n + '">' + n + "</button>";
+      });
+      html += "</div>";
+      html += '<button class="btn btn-primary btn-block" style="margin-top:16px" data-act="gym-generate">Generate weekly plan</button>';
+      html += "</div>";
+
+      sessions.forEach((session) => {
+        html += '<div class="card gym-suggest-card">';
+        html += '<div class="row"><h2 style="margin:0">' + esc(session.name) + '</h2><span class="pill">' + session.durationMin + " min</span></div>";
+        html += '<p class="soft" style="margin:8px 0 4px"><strong>Targets:</strong> ' + esc(session.targets) + "</p>";
+        html += '<p class="soft" style="margin:0 0 8px">' + esc(session.why) + "</p>";
+        html += '<p class="tiny muted">Equipment: ' + esc((session.equipmentNeeded || []).join(" · ") || "Bodyweight") + "</p>";
+        html += '<div class="gym-suggest-list">';
+        (session.exercises || []).forEach((ex) => {
+          html += '<div class="gym-suggest-line"><span>' + esc(G.exerciseName(ex.exerciseId, g)) + '</span><span class="tiny muted">' + ex.sets + " × " + ex.repsMin + "–" + ex.repsMax + "</span>" + infoBtn(ex.exerciseId) + "</div>";
+        });
+        html += "</div>";
+        html += '<div class="btn-row" style="margin-top:12px">';
+        html += '<button class="btn btn-primary" data-act="gym-start-suggest" data-id="' + esc(session.id) + '">Start workout</button>';
+        html += '<button class="btn btn-ghost" data-act="gym-save-suggest" data-id="' + esc(session.id) + '">Save to Plans</button>';
+        html += "</div></div>";
+      });
+
+      html += '<div class="card"><div class="row"><h2 style="margin:0">Suggested exercises</h2><button class="btn-text" data-act="gym-view" data-view="library">Library</button></div>';
+      html += '<p class="hint" style="margin-top:0">Filtered to your goal and sport. Add one to the current workout or plan.</p>';
+      html += suggestedExerciseRows(exercises, draft);
+      html += "</div>";
+      return html;
+    }
+
+    function currentSuggestion(id) {
+      const draft = host.getGymDraft();
+      return G.suggestedWorkouts({ goal: draft.goal, sport: draft.sport, equipment: draft.equipment }).find((s) => s.id === id);
+    }
+
     function renderSetup() {
       const g = gym();
       const draft = host.getGymDraft();
-      let html = top("Build a plan", "Pick a goal, days, and equipment.");
+      let html = top("Build a plan", "Pick a goal, optional sport, days, and equipment.");
       html += '<div class="card"><h2>Goal</h2><div class="chip-wrap">';
       G.GOALS.forEach((goal) => {
         html += '<button type="button" class="chip' + (draft.goal === goal.id ? " on" : "") + '" data-act="gym-draft" data-k="goal" data-v="' + goal.id + '">' + esc(goal.label) + "</button>";
@@ -283,6 +386,7 @@
       html += "</div>";
       const meta = G.GOALS.find((x) => x.id === draft.goal);
       if (meta) html += '<p class="hint">' + esc(meta.hint) + "</p>";
+      html += sportPicker(draft.sport);
       html += '<h2 style="margin-top:16px">Days per week</h2><div class="segmented">';
       [2, 3, 4, 5, 6].forEach((n) => {
         html += '<button type="button" class="' + (Number(draft.days) === n ? "on" : "") + '" data-act="gym-draft" data-k="days" data-v="' + n + '">' + n + "</button>";
@@ -501,10 +605,18 @@
     function libraryListHtml() {
       const g = gym();
       const draft = host.getGymDraft();
-      const list = G.libraryFiltered({ gym: g, q: draft.q, muscle: draft.muscle || "all", equipment: draft.libEq || "all" });
+      const list = G.libraryFiltered({
+        gym: g,
+        q: draft.q,
+        muscle: draft.muscle || "all",
+        equipment: draft.libEq || "all",
+        goal: draft.libGoal || "all",
+        sport: draft.libSport || "all",
+      });
       if (!list.length) return '<p class="soft">No matches.</p>';
       return list
         .map((ex) => {
+          const why = (draft.libSport && draft.libSport !== "all") || (draft.libGoal && draft.libGoal !== "all") ? G.whyFor(ex.id, { goal: draft.libGoal, sport: draft.libSport }) : "";
           return (
             '<div class="gym-lib-row"><div><div class="name">' +
             esc(ex.name) +
@@ -512,7 +624,9 @@
             esc(ex.muscle) +
             " · " +
             esc(ex.equipment) +
-            "</div></div>" +
+            "</div>" +
+            (why ? '<div class="why">' + esc(why) + "</div>" : "") +
+            "</div>" +
             infoBtn(ex.id) +
             '<button class="btn btn-ghost" data-act="gym-lib-pick" data-id="' +
             esc(ex.id) +
@@ -525,7 +639,7 @@
     }
 
     function renderLibrary() {
-      let html = top("Exercise library", "Search by muscle and equipment.");
+      let html = top("Exercise library", "Search by muscle, equipment, goal, or sport.");
       const draft = host.getGymDraft();
       html += '<div class="search-box">' + host.icon("search") + '<input type="search" id="gym-lib-q" placeholder="Search exercises…" value="' + esc(draft.q || "") + '"></div>';
       html += '<div class="chip-wrap" style="margin-top:10px"><button class="chip' + (!draft.muscle || draft.muscle === "all" ? " on" : "") + '" data-act="gym-lib-muscle" data-v="all">All</button>';
@@ -536,8 +650,16 @@
       [["all", "Any"], ["gym", "Gym"], ["dumbbells", "Dumbbells"], ["home", "Home"]].forEach((pair) => {
         html += '<button class="' + ((draft.libEq || "all") === pair[0] ? "on" : "") + '" data-act="gym-lib-eq" data-v="' + pair[0] + '">' + pair[1] + "</button>";
       });
+      html += '</div><div class="chip-wrap"><button class="chip' + (!draft.libGoal || draft.libGoal === "all" ? " on" : "") + '" data-act="gym-lib-goal" data-v="all">Any goal</button>';
+      G.GOALS.forEach((goal) => {
+        html += '<button class="chip' + (draft.libGoal === goal.id ? " on" : "") + '" data-act="gym-lib-goal" data-v="' + goal.id + '">' + esc(goal.label) + "</button>";
+      });
+      html += '</div><div class="chip-wrap" style="margin-top:8px"><button class="chip' + (!draft.libSport || draft.libSport === "all" ? " on" : "") + '" data-act="gym-lib-sport" data-v="all">Any sport</button>';
+      G.SPORTS.forEach((sport) => {
+        html += '<button class="chip' + (draft.libSport === sport.id ? " on" : "") + '" data-act="gym-lib-sport" data-v="' + sport.id + '">' + esc(sport.label) + "</button>";
+      });
       html += "</div>";
-      html += '<div class="card" id="gym-lib-list">' + libraryListHtml() + "</div>";
+      html += '<div class="card" id="gym-lib-list" style="margin-top:10px">' + libraryListHtml() + "</div>";
       html += '<div class="card"><h2>Custom exercise</h2><label class="field">Name<input id="gym-custom-name" placeholder="e.g. Meadows row"></label>';
       html += '<button class="btn btn-primary btn-block" data-act="gym-add-custom-ex">Save custom exercise</button></div>';
       return html;
@@ -689,6 +811,7 @@
       });
       html += "</div>";
       html += '<p class="tiny muted">' + (form.equipment ? esc(form.equipment) : "Form cues") + "</p>";
+      if (form.why) html += '<div class="gym-form-block"><div class="lbl">Why it helps</div><p>' + esc(form.why) + "</p></div>";
       html += '<div class="gym-form-block"><div class="lbl">Setup</div><p>' + esc(form.setup) + "</p></div>";
       html += '<div class="gym-form-block"><div class="lbl">Cue</div><p>' + esc(form.cue) + "</p></div>";
       html += '<div class="gym-form-block avoid"><div class="lbl">Avoid</div><p>' + esc(form.avoid) + "</p></div>";
@@ -713,6 +836,7 @@
     function render() {
       const v = view();
       if (v === "setup") return renderSetup();
+      if (v === "suggested") return renderSuggested();
       if (v === "plan") return renderPlan();
       if (v === "live") return renderLive();
       if (v === "history") return renderHistory();
@@ -837,14 +961,14 @@
       if (act === "gym-draft") {
         draft[el.getAttribute("data-k")] = el.getAttribute("data-v");
         if (el.getAttribute("data-k") === "days") draft.days = Number(draft.days);
+        persistFocus(draft);
+        save();
         host.render();
         return true;
       }
       if (act === "gym-generate") {
-        g.plan = G.generatePlan({ goal: draft.goal, daysPerWeek: draft.days, equipment: draft.equipment, today: C.localISODate() });
-        g.settings.lastGoal = draft.goal;
-        g.settings.lastDays = Number(draft.days);
-        g.settings.lastEquipment = draft.equipment;
+        g.plan = G.generatePlan({ goal: draft.goal, sport: draft.sport, daysPerWeek: draft.days, equipment: draft.equipment, today: C.localISODate() });
+        persistFocus(draft);
         save();
         setView("plan");
         host.toast("Plan ready. Edit anything you like.");
@@ -852,7 +976,8 @@
         return true;
       }
       if (act === "gym-custom-plan") {
-        g.plan = G.emptyCustomPlan({ daysPerWeek: draft.days, goal: draft.goal, equipment: draft.equipment, today: C.localISODate() });
+        g.plan = G.emptyCustomPlan({ daysPerWeek: draft.days, goal: draft.goal, sport: draft.sport, equipment: draft.equipment, today: C.localISODate() });
+        persistFocus(draft);
         save();
         setView("plan");
         host.render();
@@ -891,6 +1016,9 @@
       }
       if (act === "gym-add-plan-ex") {
         host.setGymPickMode({ kind: "plan", day: Number(el.getAttribute("data-day")) });
+        draft.q = "";
+        draft.libGoal = "all";
+        draft.libSport = "all";
         setView("library");
         host.render();
         return true;
@@ -984,6 +1112,9 @@
       if (act === "gym-add-live-ex") {
         readLiveInputs();
         host.setGymPickMode({ kind: "live" });
+        draft.q = "";
+        draft.libGoal = "all";
+        draft.libSport = "all";
         setView("library");
         host.render();
         return true;
@@ -1021,6 +1152,9 @@
         const sheet = host.getSheet();
         host.setGymPickMode({ kind: "swap", sheet: sheet });
         host.dismissSheet();
+        draft.q = "";
+        draft.libGoal = "all";
+        draft.libSport = "all";
         setView("library");
         host.render();
         return true;
@@ -1032,6 +1166,69 @@
       }
       if (act === "gym-lib-eq") {
         draft.libEq = el.getAttribute("data-v");
+        host.render();
+        return true;
+      }
+      if (act === "gym-lib-goal") {
+        draft.libGoal = el.getAttribute("data-v");
+        host.render();
+        return true;
+      }
+      if (act === "gym-lib-sport") {
+        draft.libSport = el.getAttribute("data-v");
+        if (draft.libSport && draft.libSport !== "all") {
+          draft.sport = draft.libSport;
+          persistFocus(draft);
+          save();
+        }
+        host.render();
+        return true;
+      }
+      if (act === "gym-start-suggest") {
+        const session = currentSuggestion(el.getAttribute("data-id"));
+        if (!session) return true;
+        persistFocus(draft);
+        host.getState().gym = G.startWorkoutFromPlan(g, G.suggestionAsDay(session), C.localISODate(), units());
+        save();
+        setView("live");
+        host.render();
+        return true;
+      }
+      if (act === "gym-save-suggest") {
+        const session = currentSuggestion(el.getAttribute("data-id"));
+        if (!session) return true;
+        persistFocus(draft);
+        host.getState().gym = G.saveSuggestionToPlan(g, session, { today: C.localISODate(), goal: draft.goal, sport: draft.sport, equipment: draft.equipment });
+        save();
+        setView("plan");
+        host.toast("Saved to your plan.");
+        host.render();
+        return true;
+      }
+      if (act === "gym-suggest-add") {
+        const id = el.getAttribute("data-id");
+        if (g.activeWorkout) {
+          G.addExerciseToWorkout(g, g.activeWorkout, id, 3);
+          save();
+          setView("live");
+          host.toast("Added to current workout.");
+          host.render();
+          return true;
+        }
+        if (g.plan && g.plan.days && g.plan.days.length) {
+          const day = g.plan.days[0];
+          day.exercises = day.exercises || [];
+          day.exercises.push({ id: G.uid("ge"), exerciseId: id, sets: 3, repsMin: 8, repsMax: 12, restSec: g.settings.restDefault || 90 });
+          save();
+          host.toast("Added to " + day.name + ".");
+          host.render();
+          return true;
+        }
+        g.activeWorkout = G.startEmptyWorkout(C.localISODate());
+        G.addExerciseToWorkout(g, g.activeWorkout, id, 3);
+        save();
+        setView("live");
+        host.toast("Started a workout with " + G.exerciseName(id, g) + ".");
         host.render();
         return true;
       }
