@@ -1,5 +1,5 @@
 /* Prep & Progress service worker — cache-first app shell for offline use. */
-const VERSION = "pp-v19-2026-12-29-voice-photo-sync";
+const VERSION = "pp-v20-2026-12-29-coach";
 const ASSETS = [
   "./",
   "./index.html",
@@ -21,7 +21,9 @@ const ASSETS = [
   "./js/photo.js",
   "./js/gym.js",
   "./js/bjj.js",
+  "./js/coach.js",
   "./js/gym-ui.js",
+  "./js/coach-ui.js",
   "./js/app.js",
   "./manifest.webmanifest",
   "./data/foods.json",

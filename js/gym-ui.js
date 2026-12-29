@@ -9,6 +9,12 @@
       s.gym = G.migrateGym(s.gym);
       return s.gym;
     }
+    let coachUI = null;
+    function coach() {
+      if (coachUI || !root.PPCoachUI) return coachUI;
+      coachUI = root.PPCoachUI.attach(host);
+      return coachUI;
+    }
     function save() {
       host.saveState();
     }
@@ -69,6 +75,16 @@
     function todayCard() {
       const iso = C.localISODate();
       const g = gym();
+      const cui = coach();
+      if (cui && g.coach && g.coach.setupComplete) {
+        let html = cui.todayCard();
+        const bump = G.trainingBumpFor(g, iso);
+        if (bump && (bump.kcal || bump.protein || bump.carbs || bump.fat)) {
+          const cut = html.lastIndexOf("</div>");
+          html = html.slice(0, cut) + '<p class="tiny muted" style="margin:8px 0 0">Training-day bump: +' + bump.kcal + " kcal · +" + bump.protein + "g protein · +" + bump.carbs + "g carbs</p></div>";
+        }
+        return html;
+      }
       const planned = G.plannedDayFor(g.plan, iso);
       const done = G.workoutsOn(g, iso);
       const training = G.isTrainingDay(g, iso);
@@ -92,6 +108,9 @@
         html += '<p class="soft" style="margin:8px 0">Set a weekly plan or jump into a quick session.</p>';
         html += '<button class="btn btn-primary btn-block" data-act="goto-gym">Open Gym</button>';
       }
+      if (cui && !(g.coach && g.coach.setupComplete)) {
+        html += '<button class="btn btn-outline btn-block" data-act="coach-open-setup">Set up coach</button>';
+      }
       if (bump && (bump.kcal || bump.protein || bump.carbs || bump.fat)) {
         html += '<p class="tiny muted" style="margin:8px 0 0">Training-day bump: +' + bump.kcal + " kcal · +" + bump.protein + "g protein · +" + bump.carbs + "g carbs</p>";
       }
@@ -109,6 +128,7 @@
 
     function gymNav() {
       const items = [
+        ["coach", "Coach"],
         [gym().plan ? "plan" : "setup", "Plan"],
         ["suggested", "Suggested"],
         ["library", "Library"],
@@ -160,6 +180,7 @@
       html += gymNav();
       html += heroCard();
       html += '<div class="fold-layout gym-fold"><div class="gym-main">';
+      if (coach()) html += coach().homeCard();
       html += '<div class="card"><h2>Body weight</h2>' + weightSnapshot() + "</div>";
 
       html += '<div class="card gym-today-panel">';
@@ -1037,6 +1058,7 @@
       if (v === "settings") return renderSettings();
       if (v === "bjj") return renderBjj();
       if (v === "mat") return renderMatLog();
+      if (coach() && (v === "coach" || v === "coach-setup" || v === "coach-review" || v === "coach-checkin")) return coach().render(v);
       return renderHome();
     }
 
@@ -1134,6 +1156,7 @@
     function handle(act, el) {
       const g = gym();
       const draft = host.getGymDraft();
+      if (coach() && String(act || "").indexOf("coach-") === 0) return coach().handle(act, el);
       if (act === "goto-gym") {
         host.setTab("gym");
         setView("home");
@@ -1575,6 +1598,7 @@
       if (act === "gym-lib-pick") {
         const id = el.getAttribute("data-id");
         const pick = host.getGymPickMode();
+        if (pick && pick.kind === "coach" && coach() && coach().applyCoachSwap(id)) return true;
         if (pick && pick.kind === "plan" && g.plan) {
           const d = g.plan.days[pick.day];
           if (d) d.exercises.push({ id: G.uid("ge"), exerciseId: id, sets: 3, repsMin: 8, repsMax: 12, restSec: g.settings.restDefault || 90 });
@@ -1638,6 +1662,7 @@
         if (!g.activeWorkout) return true;
         const result = G.finishWorkout(g, g.activeWorkout);
         host.getState().gym = result.gym;
+        if (coach()) coach().afterWorkout(result.workout);
         save();
         host.setGymFocus(result.workout.id);
         setView("summary");
@@ -1983,6 +2008,7 @@
       document.querySelectorAll(".gym-pex").forEach((inp) => {
         inp.addEventListener("change", () => handle("gym-save-plan-fields", inp));
       });
+      if (coach()) coach().bind();
     }
 
     return {

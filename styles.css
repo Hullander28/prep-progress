@@ -1879,6 +1879,42 @@ html.gym-resting .gym-rest-banner {
 .gym-plate.p35, .gym-plate.p20 { height: 58px; }
 .gym-plate.p10, .gym-plate.p5 { height: 44px; background: var(--accent-2); }
 .gym-plate.p2_5, .gym-plate.p1_25 { height: 34px; background: var(--gold); color: #fff; }
+.coach-setup .coach-choice,
+.coach-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+  text-align: left;
+  min-height: 64px;
+  padding: 12px 14px;
+  margin: 0 0 8px;
+  border-radius: 16px;
+  background: var(--card-2);
+  color: var(--ink);
+}
+.coach-choice.on { background: var(--accent-soft); color: var(--accent-2); }
+.coach-choice span { font-size: 0.86rem; color: var(--ink-soft); font-weight: 500; }
+.coach-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 12px;
+}
+.coach-dow {
+  min-height: 64px;
+  padding: 6px 4px;
+  border-radius: 12px;
+  background: var(--card-2);
+  text-align: center;
+}
+.coach-dow .lbl { font-size: 0.68rem; font-weight: 750; color: var(--muted); }
+.coach-dow .val { font-size: 0.68rem; font-weight: 700; margin-top: 4px; line-height: 1.2; }
+.coach-dow.lift { background: var(--accent-soft); }
+.coach-dow.mat { outline: 2px solid var(--accent); }
+.coach-hero { background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 16%, var(--card)), var(--card) 58%); }
+.coach-nudge { border: 1px solid var(--accent-soft); }
 .gym-today-card { margin-top: 14px; margin-bottom: 76px; }
 .shell[data-tab="today"] .gym-today-card .btn { max-width: calc(100% - 68px); }
 .chip-wrap { display: flex; flex-wrap: wrap; gap: 8px; }

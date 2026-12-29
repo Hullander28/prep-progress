@@ -550,6 +550,7 @@
       prs: {},
       matSessions: [],
       bjj: { matDays: [1, 3, 5], programId: "", weekIndex: 0, partnerName: "Partner", partnerScale: 1, selfScale: 1 },
+      coach: root.PPCoach && root.PPCoach.defaultCoach ? root.PPCoach.defaultCoach() : null,
     };
   }
 
@@ -573,6 +574,7 @@
     g.prs = g.prs && typeof g.prs === "object" ? g.prs : {};
     g.matSessions = Array.isArray(g.matSessions) ? g.matSessions : [];
     g.bjj = root.PPBjj && root.PPBjj.migrateBjj ? root.PPBjj.migrateBjj(g.bjj) : Object.assign({ matDays: [1, 3, 5], programId: "", weekIndex: 0, partnerName: "Partner", partnerScale: 1, selfScale: 1 }, g.bjj || {});
+    g.coach = root.PPCoach && root.PPCoach.migrateCoach ? root.PPCoach.migrateCoach(g.coach) : g.coach || null;
     return g;
   }
 
@@ -1428,6 +1430,14 @@
       g.settings.barWeight = convertWeight(g.settings.barWeight, toMetric);
     }
     g.prs = computePrs(g);
+    if (g.coach && root.PPCoach && root.PPCoach.convertCoachUnits) g.coach = root.PPCoach.convertCoachUnits(g.coach, toMetric);
+    if (g.plan && g.plan.days) {
+      g.plan.days.forEach((d) => {
+        (d.exercises || []).forEach((ex) => {
+          if (ex.targetWeight != null && ex.targetWeight !== "") ex.targetWeight = convertWeight(ex.targetWeight, toMetric);
+        });
+      });
+    }
     return g;
   }
 
@@ -1449,8 +1459,12 @@
           exerciseId: pex.exerciseId,
           name: exerciseName(pex.exerciseId, g),
           notes: note,
-          plan: { sets: pex.sets, repsMin: pex.repsMin, repsMax: pex.repsMax, restSec: pex.restSec },
-          sets: prefillSets(g, pex.exerciseId, pex.sets || 3),
+          plan: { sets: pex.sets, repsMin: pex.repsMin, repsMax: pex.repsMax, restSec: pex.restSec, targetWeight: pex.targetWeight },
+          sets: prefillSets(g, pex.exerciseId, pex.sets || 3).map((s) => {
+            if ((s.weight === "" || s.weight == null) && pex.targetWeight != null && pex.targetWeight !== "") s.weight = Number(pex.targetWeight);
+            if ((s.reps === "" || s.reps == null) && pex.repsMin) s.reps = Number(pex.repsMin);
+            return s;
+          }),
           supersetId: pex.supersetId || "",
         };
       }),

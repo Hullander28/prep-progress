@@ -399,6 +399,16 @@
       dismissSheet: () => dismissSheet(),
       startRestLoop: () => startRestLoop(),
       stopRestLoop: () => stopRestLoop(),
+      applyNutrition: (n) => {
+        if (!state.profile || !n) return;
+        const p = state.profile;
+        p.calorieTarget = n.calorieTarget;
+        p.proteinG = n.proteinG;
+        p.carbsG = n.carbsG;
+        p.fatG = n.fatG;
+        p.manualCalories = true;
+        p.manualMacros = true;
+      },
     });
     return gymUI;
   }

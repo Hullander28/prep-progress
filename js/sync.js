@@ -554,6 +554,7 @@
       prs: Object.assign({}, C.prs || {}, L.prs || {}),
       matSessions: mergeById(L.matSessions, C.matSessions, t.matSessions),
       bjj: Object.assign({}, C.bjj || {}, L.bjj || {}),
+      coach: !L.coach ? C.coach || null : !C.coach ? L.coach : newer(L.coach, C.coach),
     };
   }
 
