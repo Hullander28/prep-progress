@@ -1422,10 +1422,13 @@ article.card + article.card, .card + article.card, article.card + .card { margin
 .fold-layout { display: flex; flex-direction: column; }
 .fold-meals { display: contents; }
 .fold-meals > .rings-card { order: 1; margin-top: 0; }
-.fold-meals > .gym-today-card { order: 2; margin-top: 14px; }
-.fold-side { order: 3; }
+.fold-meals > .next-card { order: 2; margin-top: 14px; }
+.fold-meals > .gym-today-card { order: 3; margin-top: 14px; }
+.fold-side { order: 4; }
 .fold-side > .card { margin-top: 14px; }
-.fold-meals > .card:not(.rings-card):not(.gym-today-card) { order: 4; margin-top: 14px; }
+.fold-meals > .card:not(.rings-card):not(.gym-today-card):not(.next-card) { order: 5; margin-top: 14px; }
+.fold-meals > .more-block { order: 6; margin-top: 14px; }
+.fold-meals > .tiny { order: 5; }
 .journal-fold { display: block; }
 .journal-fold .fold-main { display: block; margin-top: 14px; }
 .journal-fold .fold-main > .btn { margin-bottom: 14px; }
@@ -1915,20 +1918,58 @@ html.gym-resting .gym-rest-banner {
 .coach-dow.mat { outline: 2px solid var(--accent); }
 .coach-hero { background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 16%, var(--card)), var(--card) 58%); }
 .coach-nudge { border: 1px solid var(--accent-soft); }
-.gym-today-card { margin-top: 14px; margin-bottom: 76px; }
-.shell[data-tab="today"] .gym-today-card .btn { max-width: calc(100% - 68px); }
+.gym-today-card { margin-top: 14px; }
+.shell[data-tab="today"] .gym-today-card { margin-bottom: 0; }
+.shell[data-tab="today"] .gym-today-card .btn { max-width: 100%; }
 .chip-wrap { display: flex; flex-wrap: wrap; gap: 8px; }
+.more-block {
+  margin-top: 14px;
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 4px 14px 12px;
+  border: 1px solid var(--line);
+}
+.more-block > summary {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  font-weight: 750;
+  cursor: pointer;
+  list-style: none;
+}
+.more-block > summary::-webkit-details-marker { display: none; }
+.more-block[open] { padding-bottom: 16px; }
+.compact-card { padding-top: 14px; padding-bottom: 14px; }
+.next-card h2 { margin-bottom: 6px; }
+.next-links { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 8px; }
+.next-links .btn-text { min-height: 44px; }
+.coach-week-pick { display: grid; gap: 8px; margin-top: 10px; }
+.coach-day-pick { display: grid; grid-template-columns: 42px 1fr; gap: 8px; align-items: center; }
+.coach-day-pick .lbl { font-weight: 750; color: var(--muted); }
+.coach-day-kinds { display: flex; gap: 6px; }
+.coach-day-kinds .chip { flex: 1; min-height: 40px; padding: 0 6px; }
+.coach-ex-line { margin: 4px 0; }
+.coach-suggest { padding: 10px 0; border-top: 1px solid var(--line); }
+.coach-suggest:first-of-type { border-top: 0; }
+.health-unavailable { margin: 8px 0; }
+.tabbar button { font-size: 0.56rem; }
+@media (max-width: 393px) {
+  .tabbar { padding-left: 2px; padding-right: 2px; }
+  .tabbar button { font-size: 0.5rem; letter-spacing: -0.03em; }
+  .tabbar button svg { width: 18px; height: 18px; }
+}
 @media (max-width: 380px) {
   .tabbar { padding-left: 2px; padding-right: 2px; }
-  .tabbar button { font-size: 0.5rem; }
-  .tabbar button svg { width: 18px; height: 18px; }
+  .tabbar button { font-size: 0.48rem; }
+  .tabbar button svg { width: 17px; height: 17px; }
   .gym-edit-grid { grid-template-columns: 1fr 1fr; }
   .gym-inc { padding-left: 6px; }
   .gym-rest-banner { grid-template-columns: auto 1fr; }
   .gym-rest-actions { grid-column: 1 / -1; }
 }
 @media (min-width: 600px) {
-  .shell[data-tab="gym"] { max-width: 960px; }
+  .shell[data-tab="gym"],
+  .shell[data-tab="coach"] { max-width: 960px; }
   .gym-fold {
     display: grid;
     grid-template-columns: minmax(0, 1.15fr) minmax(260px, 0.85fr);

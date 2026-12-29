@@ -4,12 +4,21 @@
   const C = root.PPCalc;
 
   const TYPES = [
-    { id: "weight", label: "Weigh-ins" },
-    { id: "steps", label: "Steps" },
-    { id: "sleep", label: "Sleep" },
-    { id: "heart", label: "Resting heart rate" },
-    { id: "workouts", label: "Workouts" },
+    { id: "weight", label: "Weigh-ins", native: "weight", supported: true },
+    { id: "steps", label: "Steps", native: "steps", supported: true },
+    { id: "heart", label: "Heart rate", native: "heartRate", supported: true },
+    { id: "sleep", label: "Sleep", native: "", supported: false, unavailable: "Sleep sync is unavailable on this device. Log sleep in Daily habits." },
+    { id: "workouts", label: "Workouts", native: "", supported: false, unavailable: "Workout sync is unavailable on this device. Gym sessions stay in Prep & Progress." },
   ];
+
+  function nativeReadTypes(settings) {
+    const s = settings || {};
+    const read = [];
+    TYPES.forEach((t) => {
+      if (t.supported && s[t.id] && t.native) read.push(t.native);
+    });
+    return read;
+  }
 
   function defaultHealth() {
     return {
@@ -85,7 +94,11 @@
     const habits = o.habits || {};
     const gym = o.gym || {};
     const sleepMin = Number((health.days[yesterday] && health.days[yesterday].sleepMin) || (habits.sleep && habits.sleep[yesterday]) || 0);
-    const rhr = Number((health.days[today] && health.days[today].restingHr) || (health.days[yesterday] && health.days[yesterday].restingHr) || 0);
+    const rhr = Number(
+      (health.days[today] && (health.days[today].restingHr || health.days[today].heartRate)) ||
+        (health.days[yesterday] && (health.days[yesterday].restingHr || health.days[yesterday].heartRate)) ||
+        0
+    );
     const steps = Number((health.days[yesterday] && health.days[yesterday].steps) || 0);
     let matLoad = 0;
     ((gym.matSessions || [])).forEach((s) => {
@@ -133,6 +146,7 @@
 
   const api = {
     TYPES: TYPES,
+    nativeReadTypes: nativeReadTypes,
     defaultHealth: defaultHealth,
     migrateHealth: migrateHealth,
     mergeWeights: mergeWeights,

@@ -83,11 +83,11 @@ def assert_tap(page, selector, label, minimum=44):
 def run(page, label):
     page.goto(f"http://127.0.0.1:{PORT}/", wait_until="domcontentloaded")
     page.wait_for_function(
-        "() => window.PPApp && window.PPApp.builtinRecipes && window.PPApp.builtinRecipes().length >= 24",
+        "() => window.PPApp && window.PPSuggest && window.PPApp.builtinRecipes && window.PPApp.builtinRecipes().length >= 24",
         timeout=20000,
     )
     page.evaluate(SEED)
-    page.locator("[data-act='open-surprise']").click()
+    page.locator("[data-act='open-surprise']").first.click()
     page.wait_for_selector("#surprise-card h3:not(.tiny)")
     page.wait_for_selector("#surprise-card .ing")
     page.wait_for_function(
@@ -145,7 +145,7 @@ def run(page, label):
 
     page.locator("[data-act='back-tab']").click()
     page.wait_for_selector(".rings")
-    assert page.locator("[data-act='open-surprise']").is_visible()
+    assert page.locator("[data-act='open-surprise']").first.is_visible()
     assert_no_overflow(page, label + " today")
     print(label, "ok", logged[0]["name"], logged[0]["portion"], logged[0]["kcal"])
 

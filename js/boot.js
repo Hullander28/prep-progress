@@ -32,6 +32,7 @@
 
   const TAB_GROUPS = {
     gym: ["gym", "coach", "wellness"],
+    coach: ["gym", "coach", "wellness"],
     today: ["gym", "coach", "wellness", "ideas"],
     foods: ["capture", "ideas"],
     prep: ["ideas"],

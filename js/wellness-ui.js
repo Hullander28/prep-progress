@@ -22,16 +22,13 @@
       const habits = root.PPHabits.migrateHabits(g.habits);
       const water = Number(habits.water[iso]) || 0;
       const goal = habits.waterGoalMl;
-      let html = '<div class="card wellness-card"><div class="row"><h2 style="margin:0">Water, sleep, supplements</h2>';
-      html += '<button class="btn-text" data-act="open-habits">Open</button></div>';
-      html += '<p class="soft" style="margin:8px 0">Water ' + water + " / " + goal + " ml</p>";
+      let html = '<div class="card wellness-card compact-card"><div class="row"><h2 style="margin:0">Water</h2>';
+      html += '<button class="btn-text" data-act="open-habits">Sleep &amp; more</button></div>';
+      html += '<p class="soft" style="margin:6px 0 10px">' + water + " / " + goal + " ml</p>";
       html += '<div class="btn-row"><button class="btn btn-primary" data-act="water-add" data-ml="250">+250 ml</button>';
-      html += '<button class="btn btn-ghost" data-act="water-add" data-ml="500">+500 ml</button></div>';
-      const sleep = habits.sleep[iso];
-      html += '<p class="tiny muted" style="margin:8px 0 0">Sleep ' + (sleep ? Math.round(sleep.minutes / 60 * 10) / 10 + " h" : "not logged") + "</p>";
-      html += "</div>";
+      html += '<button class="btn btn-ghost" data-act="water-add" data-ml="500">+500 ml</button></div></div>';
       const ready = root.PPHealth.readiness({ health: g.health, habits: habits, gym: g, today: iso });
-      if (ready.easeOff) html += '<div class="card"><h2>Readiness</h2><p class="soft">' + esc(ready.why) + "</p></div>";
+      if (ready.easeOff) html += '<p class="hint">' + esc(ready.why) + "</p>";
       return html;
     }
 
@@ -39,15 +36,19 @@
       const g = gym();
       const health = root.PPHealth.migrateHealth(g.health);
       const avail = root.PPHealth.availability();
-      let html = host.topbar("Health sync", "Weigh-ins, steps, sleep, heart rate, and workouts.");
+      let html = host.topbar("Health sync", "Weigh-ins, steps, and heart rate from the phone app.");
       html += '<div class="card"><p class="soft">' + esc(avail.message || "Phone health data can fill the Weight tab and the coach’s readiness.") + "</p>";
       if (!avail.ok) html += '<p class="hint">Manual weigh-ins, sleep, and workouts stay available on this device.</p>';
       else html += '<button class="btn btn-primary btn-block" data-act="health-sync">Sync now</button>';
       html += "</div><div class=\"card\"><h2>Data types</h2>";
       root.PPHealth.TYPES.forEach((t) => {
+        if (!t.supported) {
+          html += '<p class="hint health-unavailable"><strong>' + esc(t.label) + "</strong> — unavailable on this device. " + esc(t.unavailable || "") + "</p>";
+          return;
+        }
         html += '<label class="habit"><input type="checkbox" data-act="health-toggle" data-k="' + t.id + '"' + (health.settings[t.id] ? " checked" : "") + "> " + esc(t.label) + "</label>";
       });
-      html += '<label class="habit"><input type="checkbox" data-act="health-toggle" data-k="writeWorkouts"' + (health.settings.writeWorkouts ? " checked" : "") + "> Write completed workouts back</label>";
+      html += '<p class="hint health-unavailable"><strong>Write workouts back</strong> — unavailable on this device. Finished sessions stay in the Gym log.</p>';
       html += "</div>";
       if (health.lastSyncAt) html += '<p class="tiny muted">Last sync ' + esc(health.lastSyncAt) + "</p>";
       return html;
@@ -199,13 +200,8 @@
         host.toast(avail.message);
         return;
       }
-      const read = [];
-      if (health.settings.weight) read.push("weight");
-      if (health.settings.steps) read.push("steps");
-      if (health.settings.sleep) read.push("sleep");
-      if (health.settings.heart) read.push("restingHeartRate");
-      if (health.settings.workouts) read.push("workouts");
-      await native.requestHealth(read, health.settings.writeWorkouts ? ["weight"] : []);
+      const read = root.PPHealth.nativeReadTypes(health.settings);
+      await native.requestHealth(read, []);
       const end = new Date().toISOString();
       const start = new Date(Date.now() - 14 * 86400000).toISOString();
       if (health.settings.weight) {
@@ -219,13 +215,10 @@
         const steps = samples.reduce((n, s) => n + (Number(s.value) || 0), 0);
         g.health = root.PPHealth.applyDay(health, iso, { steps: steps });
       }
-      if (health.settings.sleep) {
-        const samples = await native.readHealthSamples("sleep", start, end);
-        samples.forEach((s) => {
-          const day = String(s.endDate || s.startDate || "").slice(0, 10);
-          g.habits = root.PPHabits.logSleep(g.habits, day, s.value, "health");
-          g.health = root.PPHealth.applyDay(g.health, day, { sleepMin: Number(s.value) || 0 });
-        });
+      if (health.settings.heart) {
+        const samples = await native.readHealthSamples("heartRate", start, end);
+        const last = samples.length ? samples[samples.length - 1] : null;
+        if (last) g.health = root.PPHealth.applyDay(g.health, iso, { heartRate: Number(last.value) || 0 });
       }
       g.health.lastSyncAt = new Date().toISOString();
       save();
@@ -247,6 +240,9 @@
       if (act === "health-toggle") {
         g.health = root.PPHealth.migrateHealth(g.health);
         const k = el.getAttribute("data-k");
+        const meta = root.PPHealth.TYPES.find((t) => t.id === k);
+        if (meta && !meta.supported) return true;
+        if (k === "writeWorkouts") return true;
         g.health.settings[k] = !!el.checked;
         save();
         return true;

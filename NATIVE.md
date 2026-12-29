@@ -40,7 +40,7 @@ npx cap sync
 
 Feature scripts load after the first screen (`js/boot.js`). The native bridge in `js/native.js` is part of the startup shell, so plugin checks still work before Gym or Health screens open.
 
-The web app looks for `window.Capacitor.Plugins.Health` and calls `isAvailable`, `requestAuthorization`, `readSamples`, `queryWorkouts`, and `saveSample`. Writing a finished workout uses `saveWorkout` only if that method exists on the installed plugin; otherwise the workout stays in Prep & Progress and the optional write toggle does nothing harmful.
+The web app looks for `window.Capacitor.Plugins.Health` and calls `isAvailable`, `requestAuthorization`, `readSamples`, and `saveSample`. `@capgo/capacitor-health` 7.2.15 only accepts `steps`, `distance`, `calories`, `heartRate`, and `weight`. The app requests only those types. Sleep and workout sync are labeled unavailable on device; manual sleep and Gym workouts still work.
 
 ### iOS HealthKit
 
@@ -116,7 +116,7 @@ On Android 13+, request notification permission the first time a rest timer star
 
 - `LocalNotifications.requestPermissions` / `checkPermissions` / `schedule` / `cancel`
 - `SpeechRecognition.requestPermissions` / `start` / `stop`
-- `Health.isAvailable` / `requestAuthorization` / `readSamples` / `queryWorkouts` / `saveSample`
+- `Health.isAvailable` / `requestAuthorization` / `readSamples` / `saveSample`
 
 Rest notification id is `71001`. Skip, ±15s, pause, finish, and discard cancel or reschedule that id.
 

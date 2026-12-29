@@ -80,14 +80,14 @@ def assert_tap(page, selector, label, minimum=44):
 def run(page, label):
     page.goto(f"http://127.0.0.1:{PORT}/", wait_until="domcontentloaded")
     page.wait_for_function(
-        "() => window.PPApp && window.PPApp.builtinRecipes && window.PPApp.builtinRecipes().length >= 24",
+        "() => window.PPApp && window.PPSuggest && window.PPApp.builtinRecipes && window.PPApp.builtinRecipes().length >= 24",
         timeout=20000,
     )
     page.evaluate(SEED)
     page.wait_for_selector("[data-act='open-suggest'], [data-act='log-suggest']")
     assert_no_overflow(page, label + " today")
 
-    page.locator("[data-act='open-suggest']").click()
+    page.locator("[data-act='open-suggest']").first.click()
     page.wait_for_selector(".suggest-item")
     assert page.locator(".topbar h1", has_text="Meal ideas").is_visible()
     back = assert_tap(page, "[data-act='back-tab']", label + " screen back")

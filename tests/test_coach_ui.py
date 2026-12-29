@@ -44,7 +44,7 @@ SEED = r"""
     customFoods: [],
     settings: { theme: "light", palette: "terracotta" },
   });
-  window.PPApp.setTab("gym");
+  window.PPApp.setTab("coach");
   return true;
 })()
 """
@@ -72,9 +72,7 @@ def main():
             page.goto(url, wait_until="networkidle")
             page.wait_for_function("() => window.PPApp && window.PPCoach && window.PPCoachUI && window.PPApp.foods().length > 0", timeout=25000)
             page.evaluate(SEED)
-            page.wait_for_selector(".tabbar [data-tab='gym']")
-            page.wait_for_selector("text=Coach")
-            page.locator("[data-act='gym-view'][data-view='coach']").first.click()
+            page.wait_for_selector(".tabbar [data-tab='coach']")
             page.wait_for_selector("text=Coach setup")
             page.locator("[data-act='coach-draft'][data-k='primaryGoal'][data-v='strength']").click()
             page.locator("[data-act='coach-step'][data-d='1']").click()
@@ -83,6 +81,7 @@ def main():
             page.locator("[data-act='coach-step'][data-d='1']").click()
             page.wait_for_selector("text=Days per week")
             page.locator("[data-act='coach-days'][data-v='3']").click()
+            page.wait_for_selector("text=Gym, mat, and rest days")
             page.locator("[data-act='coach-step'][data-d='1']").click()
             page.wait_for_selector("text=BJJ or mat days")
             page.locator("[data-act='coach-mat'][data-d='1']").click()
@@ -126,8 +125,9 @@ def main():
                 page.evaluate("() => window.PPApp.setTab('gym')")
                 page.wait_for_selector(".coach-home-card")
 
-            page.evaluate("() => window.PPApp.setTab('gym')")
-            page.wait_for_selector(".coach-home-card")
+            page.evaluate("() => window.PPApp.setTab('coach')")
+            page.wait_for_selector(".coach-today-card")
+            page.locator("details.more-block summary", has_text="Setup and check-in").click()
             page.locator("[data-act='coach-open-checkin']").first.click()
             page.wait_for_selector("text=Weekly check-in")
             page.wait_for_selector("text=Next week")
@@ -154,12 +154,11 @@ def main():
                       s.settings = { theme, palette: pal };
                       window.PPApp.setState(s);
                       window.PPApp.applyTheme();
-                      window.PPApp.setTab('gym');
-                      window.PPApp.setGymView('coach');
+                      window.PPApp.setTab('coach');
                     }""",
                     [theme, pal],
                 )
-                page.wait_for_selector(".coach-home-card")
+                page.wait_for_selector(".coach-today-card")
                 overflow = page.evaluate("""() => document.documentElement.scrollWidth - document.documentElement.clientWidth""")
                 assert overflow <= 2, (theme, pal, w, overflow)
 

@@ -57,7 +57,7 @@ def main():
             page.goto(f"http://127.0.0.1:{PORT}/", wait_until="networkidle")
             page.wait_for_function("() => window.PPApp && window.PPWellnessUI && window.PPMealPlan && window.PPApp.foods().length > 0", timeout=25000)
             page.evaluate(SEED)
-            page.wait_for_selector("text=Water, sleep, supplements")
+            page.wait_for_selector("text=Sleep & more")
             page.locator("[data-act='water-add'][data-ml='250']").click()
             water = page.evaluate("() => window.PPApp.getState().gym.habits.water[window.PPCalc.localISODate()]")
             assert water == 250, water
@@ -73,7 +73,9 @@ def main():
 
             page.evaluate("() => window.PPApp.setTab('health')")
             page.wait_for_selector("text=available in the phone app")
-            page.locator("[data-act='health-toggle'][data-k='sleep']").click()
+            page.wait_for_selector("text=Sleep")
+            page.wait_for_selector("text=unavailable on this device")
+            assert page.locator("[data-act='health-toggle'][data-k='sleep']").count() == 0
 
             page.evaluate("() => window.PPApp.setTab('meals')")
             page.wait_for_selector("[data-act='meal-generate']")

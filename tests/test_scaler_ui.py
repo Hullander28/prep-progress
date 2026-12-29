@@ -86,6 +86,7 @@ def run(page):
     overflow = page.evaluate("() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1")
     assert overflow, "horizontal overflow"
     page.locator("[data-act='back-tab']").click()
+    page.locator("details.more-block summary").click()
     page.wait_for_selector("[data-act='open-scaler'][data-mode='shop']")
     print("scaler ui ok", logged[0]["kcal"])
 

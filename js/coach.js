@@ -219,6 +219,7 @@
       pendingNutrition: null,
       weeklySummary: null,
       geminiNote: "",
+      dismissedSuggestions: [],
       updatedAt: "",
     };
   }
@@ -238,14 +239,37 @@
       ? uniq(c.settings.matDays.map(Number).filter((d) => d >= 0 && d <= 6)).sort((a, b) => a - b)
       : [];
     c.settings.injuries = Array.isArray(c.settings.injuries) ? c.settings.injuries.filter(Boolean) : [];
-    c.settings.daysPerWeek = clamp(Number(c.settings.daysPerWeek) || c.settings.weekdays.length || 4, 2, 6);
+    c.settings.daysPerWeek = clamp(c.settings.weekdays.length || Number(c.settings.daysPerWeek) || 4, 1, 6);
     c.settings.sessionMin = [30, 45, 60, 75].indexOf(Number(c.settings.sessionMin)) >= 0 ? Number(c.settings.sessionMin) : 60;
     if (!GOALS.some((g) => g.id === c.settings.primaryGoal)) c.settings.primaryGoal = "recomp";
     if (c.settings.secondaryGoal && !GOALS.some((g) => g.id === c.settings.secondaryGoal)) c.settings.secondaryGoal = "";
     if (!EXPERIENCE.some((e) => e.id === c.settings.experience)) c.settings.experience = "intermediate";
     c.history = Array.isArray(c.history) ? c.history : [];
+    c.dismissedSuggestions = Array.isArray(c.dismissedSuggestions) ? c.dismissedSuggestions.filter(Boolean) : [];
     c.setupComplete = !!c.setupComplete;
     return c;
+  }
+
+  function restDaysOf(settings) {
+    const used = {};
+    ((settings && settings.weekdays) || []).forEach((d) => {
+      used[Number(d)] = true;
+    });
+    ((settings && settings.matDays) || []).forEach((d) => {
+      used[Number(d)] = true;
+    });
+    const rest = [];
+    for (let d = 0; d < 7; d++) if (!used[d]) rest.push(d);
+    return rest;
+  }
+
+  function dayKind(settings, weekday) {
+    const gymDay = ((settings && settings.weekdays) || []).indexOf(Number(weekday)) >= 0;
+    const matDay = ((settings && settings.matDays) || []).indexOf(Number(weekday)) >= 0;
+    if (gymDay && matDay) return "both";
+    if (gymDay) return "gym";
+    if (matDay) return "mat";
+    return "rest";
   }
 
   function goalFromProfile(profile) {
@@ -287,7 +311,7 @@
   }
 
   function pickWeekdays(days, matDays, preferred) {
-    const n = clamp(Number(days) || 3, 2, 6);
+    const n = clamp(Number(days) || 3, 1, 6);
     const mats = {};
     (matDays || []).forEach((d) => {
       mats[Number(d)] = true;
@@ -366,6 +390,179 @@
 
   function isHeavyLegOrGrip(id) {
     return !!(HEAVY_LEG[id] || HEAVY_GRIP[id]);
+  }
+
+  function refreshRoutineWeights(routine, gym, profile, settings) {
+    if (!routine) return routine;
+    const units = unitsOf(profile);
+    const exp = (settings && settings.experience) || routine.experience || "intermediate";
+    (routine.weeks || []).forEach((week) => {
+      (week.days || []).forEach((day) => {
+        (day.exercises || []).forEach((ex) => {
+          ex.targetWeight = seedWeight(gym, ex.exerciseId, ex.repsMax, profile, exp, units);
+        });
+      });
+    });
+    return routine;
+  }
+
+  function rebuildFromSettings(gym, settings, profile, today) {
+    const routine = generateRoutine({ settings: settings, gym: gym, profile: profile, today: today });
+    refreshRoutineWeights(routine, gym, profile, settings);
+    return routine;
+  }
+
+  function addAccessory(routine, exerciseId, gym, profile, settings) {
+    const week = currentWeekOf(routine);
+    if (!week || !week.days || !week.days.length) return routine;
+    const has = week.days.some((d) => (d.exercises || []).some((ex) => ex.exerciseId === exerciseId));
+    if (has) return routine;
+    const day = week.days[week.days.length - 1];
+    const units = unitsOf(profile);
+    day.exercises.push({
+      id: uid("ge"),
+      exerciseId: exerciseId,
+      sets: 2,
+      repsMin: 8,
+      repsMax: 12,
+      restSec: 60,
+      targetWeight: seedWeight(gym, exerciseId, 12, profile, (settings && settings.experience) || "intermediate", units),
+    });
+    day.durationMin = estimateMinutes(day.exercises);
+    return routine;
+  }
+
+  function suggestImprovements(opts) {
+    const o = opts || {};
+    const gym = o.gym || {};
+    const today = todayISO(o.today);
+    const coach = migrateCoach(gym.coach);
+    const settings = coach.settings || defaultSettings();
+    const dismissed = coach.dismissedSuggestions || [];
+    const sport = settings.sport || ((settings.matDays || []).length ? "bjj" : "");
+    const out = [];
+    function push(item) {
+      if (!item || dismissed.indexOf(item.id) >= 0) return;
+      if (out.some((x) => x.id === item.id)) return;
+      out.push(item);
+    }
+    if (sport === "bjj") {
+      const ids = [];
+      ((coach.routine && currentWeekOf(coach.routine) && currentWeekOf(coach.routine).days) || []).forEach((d) => {
+        (d.exercises || []).forEach((ex) => ids.push(ex.exerciseId));
+      });
+      if (ids.indexOf("towel-pullup") < 0 && ids.indexOf("dead-hang") < 0 && ids.indexOf("farmer") < 0) {
+        push({
+          id: "bjj-grip",
+          title: "Add grip work",
+          reason: "Gi grips fade late in rounds. Towel hangs or farmer carries keep the hands honest.",
+          kind: "add",
+          exerciseId: findEx("towel-pullup", gym) ? "towel-pullup" : "farmer",
+        });
+      }
+      if (ids.indexOf("hip-9090") < 0 && ids.indexOf("glute-bridge") < 0 && ids.indexOf("hip-thrust") < 0) {
+        push({
+          id: "bjj-hips",
+          title: "Add hip strength",
+          reason: "Guard, bridges, and stand-ups all start at the hips. A little hip work pays off on the mat.",
+          kind: "add",
+          exerciseId: findEx("hip-thrust", gym) ? "hip-thrust" : "glute-bridge",
+        });
+      }
+      if (ids.indexOf("kb-swing") < 0) {
+        push({
+          id: "bjj-gas",
+          title: "Add a short conditioning finisher",
+          reason: "Scrambles are easier when the gas tank lasts. A few swing sets after lifting help.",
+          kind: "add",
+          exerciseId: "kb-swing",
+        });
+      }
+    } else if (sport) {
+      push({
+        id: "sport-focus",
+        title: "Bias the week toward " + sport,
+        reason: "Your sport focus is set, so the coach can keep sessions closer to that demand.",
+        kind: "rebuild",
+      });
+    }
+    undertrainedGroups(gym, today).slice(0, 2).forEach((group) => {
+      const options = VOLUME_ACCESSORY[group.id] || [];
+      const pickId = options.find((id) => findEx(id, gym));
+      if (!pickId) return;
+      push({
+        id: "volume-" + group.id,
+        title: "Bring up " + group.label.toLowerCase(),
+        reason: group.label + " only got " + group.sets + " working sets this week, so that group is lagging.",
+        kind: "add",
+        exerciseId: pickId,
+      });
+    });
+    stalledLifts(gym).slice(0, 2).forEach((id) => {
+      const name = (G() && G().exerciseName ? G().exerciseName(id, gym) : id);
+      const swaps = (G() && G().swapsFor ? G().swapsFor(id, settings.equipment, gym) : []) || [];
+      const variation = (swaps[0] && (swaps[0].id || swaps[0])) || "";
+      push({
+        id: "stall-" + id,
+        title: name + " has stalled",
+        reason: "The last three sessions did not add weight or estimated strength. A variation or a lighter week can restart progress.",
+        kind: variation ? "swap-stall" : "deload",
+        exerciseId: id,
+        variation: variation,
+      });
+    });
+    const planned = (settings.weekdays || []).length || settings.daysPerWeek || 0;
+    const start = weekStartISO(today);
+    const sessions = ((gym.workouts || []).filter((w) => w.date >= start && w.date <= today)).length;
+    if (planned >= 3 && sessions === 0 && weekdayOf(today) >= 4) {
+      push({
+        id: "consistency-short",
+        title: "Use shorter sessions this week",
+        reason: "No gym sessions are logged yet this week. A 30-minute version is easier to actually finish.",
+        kind: "shorten",
+      });
+    }
+    return out.slice(0, 5);
+  }
+
+  function acceptSuggestion(gym, suggestion, profile, today) {
+    const g = G() && G().migrateGym ? G().migrateGym(gym) : gym;
+    const coach = migrateCoach(g.coach);
+    const sug = suggestion || {};
+    if (!coach.routine && sug.kind !== "rebuild") return g;
+    if (sug.kind === "add" && sug.exerciseId) {
+      addAccessory(coach.routine, sug.exerciseId, g, profile, coach.settings);
+    } else if (sug.kind === "swap-stall" && sug.exerciseId && sug.variation) {
+      const week = currentWeekOf(coach.routine);
+      (week && week.days ? week.days : []).forEach((day, di) => {
+        (day.exercises || []).forEach((ex, ei) => {
+          if (ex.exerciseId === sug.exerciseId) swapRoutineExercise(coach.routine, coach.routine.currentWeek, di, ei, sug.variation, g);
+        });
+      });
+    } else if (sug.kind === "deload") {
+      const week = currentWeekOf(coach.routine);
+      if (week) {
+        week.deload = true;
+        (week.days || []).forEach((day) => {
+          (day.exercises || []).forEach((ex) => {
+            ex.sets = Math.max(2, (Number(ex.sets) || 3) - 1);
+          });
+        });
+      }
+    } else if (sug.kind === "shorten") {
+      coach.settings.sessionMin = 30;
+      coach.routine = rebuildFromSettings(g, coach.settings, profile, today);
+    } else if (sug.kind === "rebuild") {
+      coach.routine = rebuildFromSettings(g, coach.settings, profile, today);
+    }
+    if (coach.routine) {
+      refreshRoutineWeights(coach.routine, g, profile, coach.settings);
+      g.plan = routineToPlan(coach.routine, coach.routine.currentWeek, todayISO(today));
+    }
+    coach.dismissedSuggestions = uniq((coach.dismissedSuggestions || []).concat([sug.id]));
+    coach.updatedAt = new Date().toISOString();
+    g.coach = coach;
+    return g;
   }
 
   function tomorrowIsMat(weekday, matDays) {
@@ -581,14 +778,16 @@
     settings.daysPerWeek = settings.weekdays.length;
     const sport = settings.sport || ((settings.matDays || []).length ? "bjj" : "");
     const gymApi = G();
+    const planDays = Math.max(2, settings.daysPerWeek);
     const base = gymApi.generatePlan({
       goal: settings.primaryGoal,
-      daysPerWeek: settings.daysPerWeek,
+      daysPerWeek: planDays,
       equipment: settings.equipment,
       sport: sport,
       today: today,
     });
-    const days = (base.days || []).map((day, i) => {
+    const sourceDays = (base.days || []).slice(0, settings.daysPerWeek);
+    const days = sourceDays.map((day, i) => {
       const weekday = settings.weekdays[i] != null ? settings.weekdays[i] : day.weekday;
       const preMat = tomorrowIsMat(weekday, settings.matDays);
       let exercises = (day.exercises || []).map((slot) => packExercise(slot, settings, gym, profile, units, { preMat: preMat }));
@@ -880,8 +1079,30 @@
       return pick;
     }
     pick.mobility = mobilityDay(wd);
-    pick.why = "Recovery day. Optional mobility is here if you want to move.";
+    const yesterday = addDays(iso, -1);
+    const hardMat = ((g.matSessions || []).some((s) => s.date === yesterday && ((Number(s.durationMin) || 0) >= 60 || (Number(s.intensity) || 0) >= 7)));
+    pick.why = hardMat
+      ? "Yesterday’s rolls were hard. Keep today easy: walk, stretch, or optional mobility."
+      : "Recovery day. Optional mobility is here if you want to move.";
     return pick;
+  }
+
+  function nextSessionHint(gym, today) {
+    const iso = todayISO(today);
+    const g = gym || {};
+    for (let i = 0; i < 7; i++) {
+      const day = addDays(iso, i);
+      const planned = G() && G().plannedDayFor ? G().plannedDayFor(g.plan, day) : null;
+      if (planned) {
+        return {
+          date: day,
+          name: planned.name,
+          today: i === 0,
+          label: i === 0 ? "Today: " + planned.name : i === 1 ? "Tomorrow: " + planned.name : planned.name,
+        };
+      }
+    }
+    return null;
   }
 
   function workingSets(block) {
@@ -1223,6 +1444,7 @@
     swapRoutineExercise: swapRoutineExercise,
     moveRoutineDay: moveRoutineDay,
     todayPick: todayPick,
+    nextSessionHint: nextSessionHint,
     missedSessions: missedSessions,
     shortenDay: shortenDay,
     combineDays: combineDays,
@@ -1240,6 +1462,12 @@
     weekStartISO: weekStartISO,
     isHeavyLegOrGrip: isHeavyLegOrGrip,
     tomorrowIsMat: tomorrowIsMat,
+    restDaysOf: restDaysOf,
+    dayKind: dayKind,
+    refreshRoutineWeights: refreshRoutineWeights,
+    rebuildFromSettings: rebuildFromSettings,
+    suggestImprovements: suggestImprovements,
+    acceptSuggestion: acceptSuggestion,
   };
 
   if (typeof module !== "undefined" && module.exports) module.exports = api;

@@ -31,4 +31,7 @@ assert.ok(!fine.easeOff);
 const migrated = H.migrateHealth(null);
 assert.strictEqual(migrated.settings.weight, true);
 assert.strictEqual(H.availability().ok, false);
+assert.strictEqual(H.nativeReadTypes({ weight: true, steps: true, heart: true, sleep: true, workouts: true }).join(","), "weight,steps,heartRate");
+assert.ok(H.TYPES.some((t) => t.id === "sleep" && t.supported === false));
+assert.ok(H.TYPES.some((t) => t.id === "workouts" && t.supported === false));
 console.log("test_health.js ok");
