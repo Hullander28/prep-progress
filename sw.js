@@ -1,53 +1,54 @@
-/* Prep & Progress service worker — cache-first app shell for offline use. */
-const VERSION = "pp-v21-2026-12-29-wellness";
-const ASSETS = [
+/* Prep & Progress service worker — cache the shell first; data and feature scripts fill in on use. */
+const VERSION = "pp-v22-2026-12-29-cleanup";
+const SHELL = [
   "./",
   "./index.html",
   "./styles.css",
+  "./js/boot.js",
   "./js/calc.js",
-  "./js/achievements.js",
   "./js/config.js",
-  "./js/sync.js",
+  "./js/util.js",
   "./js/catalog.js",
-  "./js/scan.js",
   "./js/recents.js",
   "./js/favorites.js",
-  "./js/gemini-default.js",
-  "./js/suggest.js",
-  "./js/scaler.js",
+  "./js/sync.js",
   "./js/native.js",
   "./js/rest-notify.js",
-  "./js/voice.js",
-  "./js/photo.js",
-  "./js/health.js",
-  "./js/habits.js",
-  "./js/mealplan.js",
-  "./js/progress.js",
-  "./js/partners.js",
-  "./js/gym.js",
-  "./js/bjj.js",
-  "./js/coach.js",
-  "./js/gym-ui.js",
-  "./js/coach-ui.js",
-  "./js/wellness-ui.js",
+  "./js/achievements.js",
   "./js/app.js",
   "./manifest.webmanifest",
-  "./data/foods.json",
-  "./data/restaurants.json",
-  "./data/grocery.json",
-  "./data/recipes.json",
-  "./data/import-template.csv",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./icons/icon-maskable-192.png",
   "./icons/icon-maskable-512.png",
   "./icons/apple-touch-icon.png",
-  "./icons/favicon.png"
+  "./icons/favicon.png",
+];
+
+const FEATURES = [
+  "./js/gym-lib.js",
+  "./js/gym.js",
+  "./js/bjj.js",
+  "./js/coach.js",
+  "./js/gym-ui.js",
+  "./js/coach-ui.js",
+  "./js/health.js",
+  "./js/habits.js",
+  "./js/mealplan.js",
+  "./js/progress.js",
+  "./js/partners.js",
+  "./js/wellness-ui.js",
+  "./js/suggest.js",
+  "./js/scaler.js",
+  "./js/scan.js",
+  "./js/voice.js",
+  "./js/photo.js",
+  "./data/import-template.csv",
 ];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(VERSION).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting())
+    caches.open(VERSION).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting())
   );
 });
 
@@ -55,7 +56,9 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
+    ).then(() => self.clients.claim()).then(() =>
+      caches.open(VERSION).then((cache) => cache.addAll(FEATURES).catch(() => {}))
+    )
   );
 });
 
@@ -92,6 +95,19 @@ self.addEventListener("notificationclick", (event) => {
   );
 });
 
+function cacheable(url) {
+  return (
+    url.pathname.endsWith(".json") ||
+    url.pathname.endsWith(".css") ||
+    url.pathname.endsWith(".js") ||
+    url.pathname.endsWith(".png") ||
+    url.pathname.endsWith(".webmanifest") ||
+    url.pathname.endsWith(".html") ||
+    url.pathname.endsWith(".csv") ||
+    url.pathname.endsWith("/")
+  );
+}
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
@@ -99,14 +115,18 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   event.respondWith(
     caches.match(req).then((cached) => {
-      if (cached) return cached;
-      return fetch(req).then((res) => {
-        if (res && res.ok && (url.pathname.endsWith(".json") || url.pathname.endsWith(".css") || url.pathname.endsWith(".js") || url.pathname.endsWith(".png") || url.pathname.endsWith(".webmanifest") || url.pathname.endsWith(".html") || url.pathname.endsWith("/"))) {
+      const fetched = fetch(req).then((res) => {
+        if (res && res.ok && cacheable(url)) {
           const copy = res.clone();
           caches.open(VERSION).then((cache) => cache.put(req, copy));
         }
         return res;
-      }).catch(() => caches.match("./index.html"));
+      });
+      if (cached) {
+        fetched.catch(() => {});
+        return cached;
+      }
+      return fetched.catch(() => caches.match("./index.html"));
     })
   );
 });

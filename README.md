@@ -73,7 +73,7 @@ Open **Today** and use **Fits what’s left**, or **More ideas**. Pick breakfast
 
 The app tracks one person — the profile in **You**. Suggestions use that person’s targets and the selected day’s log.
 
-**Surprise me** (on Today, and on Meal ideas) draws a random built-in recipe or one of your preps when you do not want to choose. Re-roll picks another one right away. Filter by Any, Breakfast, Lunch, Dinner, or Snacks. The portion defaults to what still fits your macros; you can switch to a number of servings (¼ to 4) or Small / Regular / Large. The screen shows the recipe, ingredients, steps, and macros for that portion. **Log it** uses the same undo toast as other meals. **Include AI** is grayed out until a Gemini key is available; then re-roll stays instant and **New AI idea** asks Gemini for one extra recipe to mix in. A key you save in You overrides a default key a deploy may place in `js/gemini-default.js` (that file ships empty — do not commit a real key).
+**Surprise me** (on Today, and on Meal ideas) draws a random built-in recipe or one of your preps when you do not want to choose. Re-roll picks another one right away. Filter by Any, Breakfast, Lunch, Dinner, or Snacks. The portion defaults to what still fits your macros; you can switch to a number of servings (¼ to 4) or Small / Regular / Large. The screen shows the recipe, ingredients, steps, and macros for that portion. **Log it** uses the same undo toast as other meals. **Include AI** is grayed out until a Gemini key is available; then re-roll stays instant and **New AI idea** asks Gemini for one extra recipe to mix in. Gemini runs only with the key you save in You. The app does not ship a default key and does not send requests through any other service.
 
 ## Goal time frame
 
@@ -144,7 +144,10 @@ python3 tests/test_wellness_ui.py
 python3 tests/test_gym_qa.py
 python3 tests/test_barcode_scan.py
 python3 tests/run_e2e.py
+python3 tests/test_independence.py
 ```
+
+`tests/test_independence.py` walks the app and fails if a request leaves the allow-list: this origin, the Supabase project in `js/config.js`, Open Food Facts, and Google Gemini (only when a key is saved).
 
 Phone-size screenshots (390×844) are in `screens/`.
 

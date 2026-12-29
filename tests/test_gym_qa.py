@@ -349,6 +349,8 @@ def run_flow(page, label):
 
 def check_sw():
     needed = [
+        "./js/boot.js",
+        "./js/gym-lib.js",
         "./js/gym.js",
         "./js/bjj.js",
         "./js/coach.js",
@@ -369,7 +371,7 @@ def check_sw():
     ]
     missing = [n for n in needed if n not in SW]
     assert not missing, missing
-    assert "pp-v21-" in SW
+    assert "pp-v22-" in SW
 
 
 def main():
