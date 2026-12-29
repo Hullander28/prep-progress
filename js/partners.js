@@ -112,6 +112,18 @@
     return code;
   }
 
+  async function publishSnapshot(state, share) {
+    const user = cloud() && cloud().getUser ? cloud().getUser() : null;
+    if (!user) return null;
+    const snap = snapshotForShare(state, share);
+    const links = await rest("/rest/v1/partner_links?or=(user_a.eq." + user.id + ",user_b.eq." + user.id + ")&select=*");
+    const link = links && links[0];
+    if (!link) return null;
+    const patch = link.user_a === user.id ? { snapshot_a: snap, share_a: share } : { snapshot_b: snap, share_b: share };
+    await rest("/rest/v1/partner_links?id=eq." + link.id, { method: "PATCH", body: patch });
+    return snap;
+  }
+
   async function acceptInvite(code) {
     const user = cloud() && cloud().getUser ? cloud().getUser() : null;
     if (!user) throw new Error("Sign in to accept a partner invite.");
@@ -136,6 +148,7 @@
     challengeProgress: challengeProgress,
     createInvite: createInvite,
     acceptInvite: acceptInvite,
+    publishSnapshot: publishSnapshot,
   };
 
   if (typeof module !== "undefined" && module.exports) module.exports = api;

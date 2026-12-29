@@ -395,6 +395,7 @@
         state().partners = root.PPPartners.migratePartners(state().partners);
         state().partners.share[el.getAttribute("data-k")] = !!el.checked;
         save();
+        if (root.PPPartners.publishSnapshot) root.PPPartners.publishSnapshot(state(), state().partners.share).catch(() => {});
         return true;
       }
       if (act === "partner-challenge") {
@@ -457,6 +458,9 @@
             await root.PPProgress.putPhoto({ id: id, dataUrl: dataUrl, date: root.PPCalc.localISODate(), pose: pose, weight: weight });
             state().progressMeta = root.PPProgress.migrateMeta(state().progressMeta).concat([{ id: id, date: root.PPCalc.localISODate(), pose: pose, weight: weight }]);
             save();
+            if (state().settings && state().settings.syncProgressPhotos) {
+              root.PPProgress.uploadPhoto({ id: id, dataUrl: dataUrl }, { enabled: true }).catch(() => {});
+            }
             host.toast("Progress photo saved on this device.");
             host.render();
           };

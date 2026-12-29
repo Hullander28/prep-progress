@@ -92,6 +92,30 @@
     });
   }
 
+  async function uploadPhoto(rec, opts) {
+    const o = opts || {};
+    const cfg = root.PPConfig || {};
+    const cloud = root.PPCloud;
+    if (!o.enabled || !cloud || !cloud.isSignedIn || !cloud.isSignedIn()) return { uploaded: false };
+    const user = cloud.getUser && cloud.getUser();
+    const sess = cloud.getSession && cloud.getSession();
+    if (!user || !sess || !rec || !rec.dataUrl) return { uploaded: false };
+    const blob = await (await fetch(rec.dataUrl)).blob();
+    const path = user.id + "/" + rec.id + ".jpg";
+    const res = await fetch(String(cfg.SUPABASE_URL || "").replace(/\/$/, "") + "/storage/v1/object/progress-photos/" + path, {
+      method: "POST",
+      headers: {
+        apikey: cfg.SUPABASE_ANON_KEY,
+        Authorization: "Bearer " + sess.access_token,
+        "Content-Type": "image/jpeg",
+        "x-upsert": "true",
+      },
+      body: blob,
+    });
+    if (!res.ok) throw new Error("Could not upload the progress photo.");
+    return { uploaded: true, path: path };
+  }
+
   function comparePair(list, aId, bId) {
     const rows = migrateMeta(list);
     return {
@@ -110,6 +134,7 @@
     allPhotos: allPhotos,
     downscaleDataUrl: downscaleDataUrl,
     comparePair: comparePair,
+    uploadPhoto: uploadPhoto,
   };
 
   if (typeof module !== "undefined" && module.exports) module.exports = api;
