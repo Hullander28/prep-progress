@@ -291,13 +291,11 @@ const small = S.portionFor(sample[0], { mode: "size", size: "small", meal: "snac
 assert.strictEqual(small.scale, 0.75);
 
 const store2 = memoryStore();
-const fallback = "AIzaSyDefaultKey1234567890";
-assert.strictEqual(S.defaultKey({ GEMINI_API_KEY: "short" }), "");
-assert.strictEqual(S.defaultKey({ GEMINI_API_KEY: fallback }), fallback);
-assert.strictEqual(S.activeKey(store2, { GEMINI_API_KEY: fallback }).source, "default");
+assert.strictEqual(S.defaultKey({ GEMINI_API_KEY: "AIzaSyDefaultKey1234567890" }), "");
+assert.strictEqual(S.activeKey(store2, { GEMINI_API_KEY: "AIzaSyDefaultKey1234567890" }).key, "");
 S.saveKey("AIzaSyUserKey1234567890123", store2);
-assert.strictEqual(S.activeKey(store2, { GEMINI_API_KEY: fallback }).source, "user");
-assert.strictEqual(S.activeKey(store2, { GEMINI_API_KEY: fallback }).key, "AIzaSyUserKey1234567890123");
+assert.strictEqual(S.activeKey(store2).source, "user");
+assert.strictEqual(S.activeKey(store2).key, "AIzaSyUserKey1234567890123");
 assert.ok(S.buildPrompt({ meal: "snack", count: 1, remaining: { kcal: 200, protein: 10, carbs: 20, fat: 5 }, budget: { kcal: 180, protein: 10, carbs: 20, fat: 5 } }).indexOf("1 different recipe") >= 0);
 assert.ok(S.endpoint("gemini-3.5-flash-lite").indexOf("generativelanguage.googleapis.com") >= 0);
 assert.ok(S.endpoint("gemini-3.5-flash-lite").indexOf(":generateContent") >= 0);

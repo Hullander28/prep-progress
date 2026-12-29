@@ -357,6 +357,32 @@ async function testRestSync() {
   assert.ok(merged.recipes.some((r) => r.id === "r1"));
 }
 
+// Health days and habit logs from both copies survive a merge
+{
+  const { ctx } = load();
+  const merged = ctx.PPCloud.mergeStates(
+    {
+      gym: {
+        health: { lastSyncAt: "2026-12-28T08:00:00Z", days: { "2026-12-28": { steps: 4000 } } },
+        habits: { water: { "2026-12-28": 500 }, sleep: {}, checks: { "2026-12-28": { creatine: true } }, supplements: [{ id: "creatine", name: "Creatine" }] },
+      },
+      mealPlan: { days: 1 },
+    },
+    {
+      gym: {
+        health: { lastSyncAt: "2026-12-27T08:00:00Z", days: { "2026-12-27": { steps: 8000 } } },
+        habits: { water: { "2026-12-27": 750 }, sleep: { "2026-12-27": 420 }, checks: {}, supplements: [] },
+      },
+    }
+  );
+  assert.strictEqual(merged.gym.health.days["2026-12-28"].steps, 4000);
+  assert.strictEqual(merged.gym.health.days["2026-12-27"].steps, 8000);
+  assert.strictEqual(merged.gym.habits.water["2026-12-28"], 500);
+  assert.strictEqual(merged.gym.habits.water["2026-12-27"], 750);
+  assert.strictEqual(merged.gym.habits.sleep["2026-12-27"], 420);
+  assert.ok(merged.mealPlan);
+}
+
 // Password helpers reject bad input without hitting the network
 {
   const { ctx } = load(async () => ({ ok: false, status: 500, text: async () => "{}" }));

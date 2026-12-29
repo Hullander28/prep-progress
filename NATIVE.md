@@ -38,6 +38,8 @@ npm i @capgo/capacitor-health@7.2.15
 npx cap sync
 ```
 
+Feature scripts load after the first screen (`js/boot.js`). The native bridge in `js/native.js` is part of the startup shell, so plugin checks still work before Gym or Health screens open.
+
 The web app looks for `window.Capacitor.Plugins.Health` and calls `isAvailable`, `requestAuthorization`, `readSamples`, `queryWorkouts`, and `saveSample`. Writing a finished workout uses `saveWorkout` only if that method exists on the installed plugin; otherwise the workout stays in Prep & Progress and the optional write toggle does nothing harmful.
 
 ### iOS HealthKit

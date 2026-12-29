@@ -8,6 +8,7 @@ const ctx = { console, module: { exports: {} }, exports: {} };
 ctx.globalThis = ctx;
 ctx.window = ctx;
 vm.runInNewContext(fs.readFileSync(path.join(root, "js/calc.js"), "utf8"), ctx);
+vm.runInNewContext(fs.readFileSync(path.join(root, "js/gym-lib.js"), "utf8"), ctx);
 vm.runInNewContext(fs.readFileSync(path.join(root, "js/gym.js"), "utf8"), ctx);
 vm.runInNewContext(fs.readFileSync(path.join(root, "js/bjj.js"), "utf8"), ctx);
 const G = ctx.PPGym;

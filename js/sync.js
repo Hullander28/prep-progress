@@ -465,6 +465,9 @@
     if (s.customFoods && s.customFoods.length) return true;
     if (s.logs && Object.keys(s.logs).length) return true;
     if (s.gym && ((s.gym.workouts && s.gym.workouts.length) || s.gym.plan || (s.gym.strengthGoals && s.gym.strengthGoals.length) || (s.gym.matSessions && s.gym.matSessions.length))) return true;
+    if (s.gym && s.gym.coach && s.gym.coach.setupComplete) return true;
+    if (s.mealPlan) return true;
+    if (s.partners && s.partners.links && s.partners.links.length) return true;
     return false;
   }
 
@@ -559,6 +562,31 @@
       matSessions: mergeById(L.matSessions, C.matSessions, t.matSessions),
       bjj: Object.assign({}, C.bjj || {}, L.bjj || {}),
       coach: !L.coach ? C.coach || null : !C.coach ? L.coach : newer(L.coach, C.coach),
+      health: mergeHealth(L.health, C.health),
+      habits: mergeHabits(L.habits, C.habits),
+    };
+  }
+
+  function mergeHealth(localHealth, cloudHealth) {
+    if (!localHealth) return cloudHealth || null;
+    if (!cloudHealth) return localHealth;
+    const preferLocal = (Date.parse(localHealth.lastSyncAt || "") || 0) >= (Date.parse(cloudHealth.lastSyncAt || "") || 0);
+    const days = preferLocal
+      ? Object.assign({}, cloudHealth.days || {}, localHealth.days || {})
+      : Object.assign({}, localHealth.days || {}, cloudHealth.days || {});
+    return Object.assign({}, preferLocal ? cloudHealth : localHealth, preferLocal ? localHealth : cloudHealth, { days: days });
+  }
+
+  function mergeHabits(localHabits, cloudHabits) {
+    if (!localHabits) return cloudHabits || null;
+    if (!cloudHabits) return localHabits;
+    return {
+      waterGoalMl: localHabits.waterGoalMl || cloudHabits.waterGoalMl,
+      water: Object.assign({}, cloudHabits.water || {}, localHabits.water || {}),
+      sleep: Object.assign({}, cloudHabits.sleep || {}, localHabits.sleep || {}),
+      supplements: (localHabits.supplements && localHabits.supplements.length) ? localHabits.supplements : cloudHabits.supplements || [],
+      checks: Object.assign({}, cloudHabits.checks || {}, localHabits.checks || {}),
+      reminders: Object.assign({}, cloudHabits.reminders || {}, localHabits.reminders || {}),
     };
   }
 
@@ -695,6 +723,7 @@
         await pushCloud(hooks.getState() || merged);
         setStatus("saved", "Saved");
         pendingPush = false;
+        setMeta({ pendingPush: false });
         return { action: "merge" };
       }
       if (action === "pull") {
@@ -713,6 +742,7 @@
         await pushCloud(state);
         setStatus("saved", "Saved");
         pendingPush = false;
+        setMeta({ pendingPush: false });
         return { action: "push" };
       }
       setStatus("saved", "Saved");
@@ -732,6 +762,7 @@
     if (applyingRemote || !isEnabled() || !isSignedIn()) return;
     setMeta({ lastLocalEditAt: new Date().toISOString() });
     pendingPush = true;
+    setMeta({ pendingPush: true });
     if (!online) {
       setStatus("offline", "Offline");
       return;
@@ -759,7 +790,7 @@
     if (typeof window !== "undefined") {
       window.addEventListener("online", function () {
         online = true;
-        if (pendingPush && isSignedIn()) syncNow().catch(function () {});
+        if ((pendingPush || getMeta().pendingPush) && isSignedIn()) syncNow().catch(function () {});
         else if (isSignedIn()) setStatus("saved", "Saved");
       });
       window.addEventListener("offline", function () {
@@ -784,6 +815,7 @@
         await hydrateUser(getSession());
       } catch (err) {}
     }
+    if (getMeta().pendingPush) pendingPush = true;
     if (isSignedIn()) {
       try {
         return Object.assign({ enabled: true, via: fromUrl && fromUrl.via }, await afterLogin());

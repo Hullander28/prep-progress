@@ -361,23 +361,14 @@
     } catch (err) {}
   }
 
-  /**
-   * A deploy can set PPGeminiDefault or PPConfig.GEMINI_API_KEY.
-   * The key saved in the browser always wins. Short or empty values are ignored.
-   */
-  function defaultKey(config) {
-    let raw = "";
-    if (config && Object.prototype.hasOwnProperty.call(config, "GEMINI_API_KEY")) raw = config.GEMINI_API_KEY;
-    else raw = root.PPGeminiDefault || ((root.PPConfig && root.PPConfig.GEMINI_API_KEY) || "");
-    const key = normalizeKey(raw);
-    return key.length >= 20 ? key : "";
+  /** Gemini uses only the key the person saved on this device. */
+  function defaultKey() {
+    return "";
   }
 
-  function activeKey(store, config) {
+  function activeKey(store) {
     const own = loadKey(store);
     if (own) return { key: own, source: "user" };
-    const fallback = defaultKey(config);
-    if (fallback) return { key: fallback, source: "default" };
     return { key: "", source: "" };
   }
 

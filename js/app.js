@@ -211,9 +211,26 @@
       return defaultState();
     }
   }
-  function saveState(opts) {
+  let saveTimer = 0;
+  let saveSkipSync = false;
+  function writeStateNow() {
+    if (saveTimer) {
+      clearTimeout(saveTimer);
+      saveTimer = 0;
+    }
     localStorage.setItem(STORE_KEY, JSON.stringify(state));
-    if ((!opts || !opts.skipSync) && rootCloud()) rootCloud().notifyLocalChange();
+    const skip = saveSkipSync;
+    saveSkipSync = false;
+    if (!skip && rootCloud()) rootCloud().notifyLocalChange();
+  }
+  function saveState(opts) {
+    if (opts && opts.skipSync) saveSkipSync = true;
+    if (opts && (opts.immediate || opts.skipSync)) {
+      writeStateNow();
+      return;
+    }
+    if (saveTimer) return;
+    saveTimer = setTimeout(writeStateNow, 180);
   }
   function rootCloud() {
     return window.PPCloud && window.PPCloud.isEnabled() ? window.PPCloud : null;
@@ -560,12 +577,23 @@
         return;
       }
     }
-    // Lazy-load restaurant + grocery packs; USDA basics already searchable.
+    scheduleFoodExtras();
+  }
+
+  let extrasPromise = null;
+  function scheduleFoodExtras() {
+    const later = window.PPUtil && window.PPUtil.idle ? window.PPUtil.idle : (fn) => setTimeout(fn, 1);
+    later(() => {
+      loadFoodExtras();
+    }, 1500);
+  }
+  function loadFoodExtras() {
+    if (extrasPromise) return extrasPromise;
     const extras = [
       { url: "./data/restaurants.json", kind: "restaurant", source: "usda-fndds" },
       { url: "./data/grocery.json", kind: "grocery", source: "usda-branded" },
     ];
-    await Promise.all(
+    extrasPromise = Promise.all(
       extras.map((item) =>
         fetchJsonAsset(item.url)
           .then((data) => unpackFoods(data, { kind: item.kind, source: item.source }))
@@ -574,8 +602,11 @@
             return 0;
           })
       )
-    );
-    mergeCachedFoods();
+    ).then(() => {
+      mergeCachedFoods();
+      if (tab === "foods" || tab === "meals" || sheet) render();
+    });
+    return extrasPromise;
   }
 
   function greeting() {
@@ -1013,13 +1044,6 @@
     applyTheme();
     document.documentElement.classList.toggle("gym-resting", !!(state.gym && state.gym.rest));
     const root = document.getElementById("app");
-    if (!foodsReady && !state.profile) {
-      root.innerHTML =
-        '<div class="boot" role="status"><div class="boot-mark" aria-hidden="true">' +
-        ICONS.prep +
-        "</div><p>Warming up your kitchen…</p></div>";
-      return;
-    }
     if (!state.profile) {
       root.innerHTML = renderOnboarding();
       bindOnboarding();
@@ -1571,8 +1595,7 @@
       '" target="_blank" rel="noopener">Google AI Studio</a> API key. The app calls Google Gemini (<code>' +
       (S ? esc(S.PROVIDER.model) : "gemini-3.5-flash-lite") +
       "</code>) from this phone. The key stays in this browser only. It is not part of your backup or cloud account, and nothing is sent until you tap Generate.</p>";
-    if (saved) html += '<div class="note sage">A key is saved on this phone. It is used instead of any default key.</div>';
-    else if (access.source === "default") html += '<div class="note sage">This copy has a default Gemini key. A key you paste here replaces it and stays on this phone.</div>';
+    if (saved) html += '<div class="note sage">A key is saved on this phone.</div>';
     html +=
       '<label class="field">Google AI Studio API key<input id="ai-key" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="AIza…" value="' +
       esc(draft) +
@@ -4101,7 +4124,7 @@
     next.tombstones = obj.tombstones || {};
     if (next.gym && window.PPGym) next.gym.prs = window.PPGym.computePrs(next.gym);
     state = next;
-    saveState();
+    saveState({ immediate: true });
   }
   function importUserFoods(text, filename) {
     let rows = [];
@@ -4175,7 +4198,10 @@
           if (state.gym && state.gym.activeWorkout && gymView === "home") gymView = "live";
           if (!(state.gym && state.gym.activeWorkout) && gymView === "live") gymView = "home";
         }
+        if (tab === "foods") loadFoodExtras();
         dismissSheet();
+        const boot = window.PPBoot;
+        if (boot && boot.ensureForTab) boot.ensureForTab(tab).then(() => render()).catch(() => render());
         render();
       });
     });
@@ -4447,6 +4473,10 @@
   }
   function startBarcodeScan() {
     stopBarcodeScan();
+    if (!window.PPScan && window.PPBoot && window.PPBoot.ensure) {
+      window.PPBoot.ensure("capture").then(() => startBarcodeScan()).catch(() => {});
+      return;
+    }
     const video = document.getElementById("barcode-video");
     const scan = window.PPScan;
     if (!video || !scan || !scan.startVideo) return;
@@ -5294,6 +5324,10 @@
       return;
     }
     if (act === "open-barcode") {
+      if (window.PPBoot && window.PPBoot.ensure) {
+        window.PPBoot.ensure("capture").then(() => {}).catch(() => {});
+      }
+      loadFoodExtras();
       stopBarcodeScan();
       showSheet({ type: "barcode", code: "", barcodeError: "", returnTo: sheet && sheet.type === "log-food" ? "log-food" : "foods", meal: (sheet && sheet.meal) || "breakfast" });
       return;
@@ -5354,10 +5388,12 @@
       return;
     }
     if (act === "open-voice") {
+      if (window.PPBoot && window.PPBoot.ensure) window.PPBoot.ensure("capture").catch(() => {});
       showSheet({ type: "voice", text: "", parsed: null, error: "", busy: false });
       return;
     }
     if (act === "open-photo") {
+      if (window.PPBoot && window.PPBoot.ensure) window.PPBoot.ensure("capture").catch(() => {});
       showSheet({ type: "photo", kind: "meal", error: "", busy: false, result: null, preview: "" });
       return;
     }
@@ -6086,6 +6122,30 @@
       state.plan = buildPlan(C.localISODate(), t && t.weightLb);
       saveState();
     }
+    render();
+    const foodsReadySoon = loadFoods().then(() => render());
+    const recipesLater = new Promise((resolve) => {
+      const later = window.PPUtil && window.PPUtil.idle ? window.PPUtil.idle : (fn) => setTimeout(fn, 1);
+      later(() => {
+        loadRecipes().then(() => {
+          render();
+          resolve();
+        });
+      }, 1200);
+    });
+    window.addEventListener("pagehide", writeStateNow);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") writeStateNow();
+    });
+    if ("serviceWorker" in navigator && location.protocol !== "file:") {
+      const hadController = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (!hadController || window.__ppReloading) return;
+        window.__ppReloading = true;
+        location.reload();
+      });
+      navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch((err) => console.warn("SW register failed", err));
+    }
     if (window.PPCloud && window.PPCloud.isEnabled()) {
       let boot = null;
       try {
@@ -6112,6 +6172,7 @@
             state = next;
             saveState({ skipSync: true });
             applyTheme();
+            render();
           },
           onStatus: () => {
             const el = document.querySelector(".sync-status");
@@ -6140,11 +6201,8 @@
       }
     }
     render();
-    await Promise.all([loadFoods(), loadRecipes()]);
-    render();
-    if ("serviceWorker" in navigator && location.protocol !== "file:") {
-      navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch((err) => console.warn("SW register failed", err));
-    }
+    await foodsReadySoon;
+    await recipesLater;
   }
 
   window.PPApp = {
@@ -6156,11 +6214,13 @@
     getState: () => state,
     setState: (s) => {
       state = Object.assign(defaultState(), s);
-      saveState();
+      saveState({ immediate: true });
     },
     searchFoods,
     unpackFoods,
     loadFoods,
+    loadFoodExtras,
+    flushSave: writeStateNow,
     targets,
     dayTotals,
     dayEntries,
@@ -6179,6 +6239,9 @@
       tab = t;
       if (t === "journal") journalCursor = dayISO;
       if (t === "gym") gymView = state.gym && state.gym.activeWorkout ? "live" : "home";
+      if (t === "foods" || t === "meals") loadFoodExtras();
+      const boot = window.PPBoot;
+      if (boot && boot.ensureForTab) boot.ensureForTab(t).then(() => render()).catch(() => render());
       render();
     },
     setGymView: (v) => {
