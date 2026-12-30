@@ -69,6 +69,7 @@ In the **SQL Editor**, run `supabase/schema.sql`. That creates:
 - `public.user_state (user_id, data jsonb, updated_at)` with `user_id` pointing at `auth.users`
 - Row Level Security so a user can only `select` / `insert` / `update` / `delete` their own row (`auth.uid() = user_id`)
 - `delete_own_account()` so a signed-in user can erase their cloud row, partner rows, and auth user. Progress photos are deleted first from the app through the Storage API, because Supabase blocks direct SQL deletes on `storage.objects`.
+- `public.comp_access` for server-granted complimentary phone-app access. The same SQL is also in `supabase/comp_access.sql`. A signed-in user can only select their own row. Set `protect_from_deletion` to true on a shared review login so `delete_own_account()` clears backup and partner rows but keeps that auth user and complimentary-access row.
 
 Confirm in **Authentication → Policies** / the Table Editor that RLS is on.
 

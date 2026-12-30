@@ -2016,6 +2016,8 @@ html.gym-resting .gym-rest-banner {
 .pay-cta { margin-top: 4px; }
 .pay-disclose { margin: 10px 0 14px; }
 .paywall-links { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 14px 0; }
+.paywall-signin-link { text-align: center; margin: 10px 0 0; }
+.paywall-signin { margin-top: 14px; }
 .paywall a { color: var(--accent-2); }
 
 .wellness-card .btn-row { margin-top: 8px; }

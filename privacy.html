@@ -23,7 +23,8 @@
   <p>The app is built to work without an account. Your profile, food journal, recipes, custom foods, weigh-ins, gym log, coach settings, habits, meal plans, awards, and settings are stored in this browser or app on the device (local storage and, for progress photos, on-device IndexedDB). A Google AI Studio key, if you add one, is stored only on the device and is not included in backups or cloud sync.</p>
 
   <h2>Optional account and cloud backup</h2>
-  <p>Sign-in is optional. If you sign in with email, the app uses Supabase (hosted Postgres, Auth, and Storage) to store a backup of your app state for that account. The signed-in user can read and write only their own backup row. Cloud backup does not include the built-in USDA food database.</p>
+  <p>Sign-in is optional. If you sign in with email, the app uses Supabase (hosted Postgres, Auth, and Storage) to store a backup of your app state for that account. Sign-in emails are delivered through Resend. The signed-in user can read and write only their own backup row. Cloud backup does not include the built-in USDA food database.</p>
+  <p>The phone apps can also read a complimentary-access row for the signed-in account. That row is granted on the server. The app can only read the signed-in user’s own row, and it cannot create or change those rows.</p>
   <p>Progress photos stay on the device unless you turn on cloud upload. Uploaded photos go to a private Supabase Storage bucket under your user id. They are not public.</p>
   <p>Training partners are optional and require sign-in. You choose what a partner can see. Food, weight, and photo sharing stay off unless you enable them. Partner snapshots can include the items you turned on.</p>
 

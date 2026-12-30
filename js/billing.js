@@ -3,6 +3,7 @@
    Talks only to window.Capacitor.Plugins.NativePurchases (@capgo/native-purchases). */
 (function (root) {
   const CACHE_KEY = "prepProgress.billing.v1";
+  const COMP_CACHE_KEY = "prepProgress.comp.v1";
   const GRACE_MS = 7 * 24 * 60 * 60 * 1000;
   const MONTHLY_ID = "com.crucibleworks.prepprogress.monthly";
   const YEARLY_ID = "com.crucibleworks.prepprogress.yearly";
@@ -19,6 +20,8 @@
     ready: false,
     checking: false,
     entitled: false,
+    storeEntitled: false,
+    compEntitled: false,
     source: "",
     products: { monthly: null, yearly: null },
     productsFailed: false,
@@ -79,6 +82,8 @@
       ready: state.ready,
       checking: state.checking,
       entitled: state.entitled,
+      storeEntitled: state.storeEntitled,
+      compEntitled: state.compEntitled,
       source: state.source,
       products: state.products,
       productsFailed: state.productsFailed,
@@ -129,16 +134,67 @@
     return checked > 0 && t - checked <= GRACE_MS;
   }
 
+  function readCompCache() {
+    try {
+      const raw = root.localStorage && localStorage.getItem(COMP_CACHE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function writeCompCache(next) {
+    try {
+      if (!next) localStorage.removeItem(COMP_CACHE_KEY);
+      else localStorage.setItem(COMP_CACHE_KEY, JSON.stringify(next));
+    } catch (err) {}
+  }
+
+  function compRowValid(row, now) {
+    if (!row || !row.user_id) return false;
+    if (!row.expires_at) return true;
+    const exp = Date.parse(row.expires_at);
+    return isFinite(exp) && exp > (now || Date.now());
+  }
+
+  function applyCompCache(now) {
+    const cache = readCompCache();
+    const cloud = root.PPCloud;
+    const user = cloud && cloud.getUser && cloud.getUser();
+    if (!cache || !cache.entitled || !user || cache.userId !== user.id) return false;
+    if (cache.expiresAt) {
+      const exp = Date.parse(cache.expiresAt);
+      if (isFinite(exp) && exp <= (now || Date.now())) return false;
+    }
+    const checked = Number(cache.checkedAt) || 0;
+    if (!(checked > 0 && (now || Date.now()) - checked <= GRACE_MS)) return false;
+    state.compEntitled = true;
+    return true;
+  }
+
+  function syncEntitled() {
+    state.entitled = !!(state.storeEntitled || state.compEntitled);
+    if (state.storeEntitled) state.source = state.source === "cache" ? "cache" : "store";
+    else if (state.compEntitled) state.source = "comp";
+    else state.source = "";
+  }
+
   function applyCacheFallback(reason) {
     const cache = readCache();
     if (cacheStillValid(cache)) {
-      state.entitled = true;
+      state.storeEntitled = true;
       state.source = "cache";
       state.error = reason || "";
+      syncEntitled();
       return true;
     }
-    state.entitled = false;
-    state.source = "";
+    state.storeEntitled = false;
+    if (applyCompCache()) {
+      state.error = reason || "";
+      syncEntitled();
+      return true;
+    }
+    syncEntitled();
     return false;
   }
 
@@ -147,9 +203,9 @@
     const active = (purchases || []).filter((p) => purchaseActive(p, now));
     if (!active.length) {
       writeCache({ entitled: false, checkedAt: now });
-      state.entitled = false;
-      state.source = "store";
+      state.storeEntitled = false;
       state.lastCheckedAt = now;
+      syncEntitled();
       return false;
     }
     const best = active[0];
@@ -160,10 +216,72 @@
       expirationDate: best.expirationDate || "",
       transactionId: best.transactionId || "",
     });
-    state.entitled = true;
+    state.storeEntitled = true;
     state.source = "store";
     state.lastCheckedAt = now;
+    syncEntitled();
     return true;
+  }
+
+  async function refreshCompAccess(opts) {
+    const o = opts || {};
+    const cloud = root.PPCloud;
+    const cfg = root.PPConfig || {};
+    if (!cloud || !cloud.isSignedIn || !cloud.isSignedIn()) {
+      writeCompCache(null);
+      state.compEntitled = false;
+      syncEntitled();
+      return false;
+    }
+    const user = cloud.getUser && cloud.getUser();
+    const sess = cloud.getSession && cloud.getSession();
+    if (!user || !sess || !sess.access_token) {
+      state.compEntitled = false;
+      syncEntitled();
+      return false;
+    }
+    const token = sess.access_token;
+    const base = String(cfg.SUPABASE_URL || "").replace(/\/$/, "");
+    try {
+      const res = await fetch(
+        base + "/rest/v1/comp_access?user_id=eq." + encodeURIComponent(user.id) + "&select=user_id,expires_at",
+        {
+          headers: {
+            apikey: cfg.SUPABASE_ANON_KEY,
+            Authorization: "Bearer " + token,
+            Accept: "application/json",
+          },
+        }
+      );
+      if (!res.ok) throw new Error("comp");
+      const rows = await res.json();
+      const row = Array.isArray(rows) ? rows[0] : null;
+      if (compRowValid(row)) {
+        writeCompCache({
+          entitled: true,
+          userId: user.id,
+          expiresAt: row.expires_at || "",
+          checkedAt: Date.now(),
+        });
+        state.compEntitled = true;
+      } else {
+        writeCompCache(null);
+        state.compEntitled = false;
+      }
+    } catch (err) {
+      if (!applyCompCache()) state.compEntitled = false;
+      if (!o.silent && !state.compEntitled && !state.storeEntitled) {
+        state.error = state.error || "";
+      }
+    }
+    syncEntitled();
+    return state.compEntitled;
+  }
+
+  function clearComplimentary() {
+    writeCompCache(null);
+    state.compEntitled = false;
+    syncEntitled();
   }
 
   function looksFree(product) {
@@ -284,6 +402,7 @@
     const np = plugin();
     if (!np || !np.getPurchases) {
       applyCacheFallback("Store billing is unavailable.");
+      await refreshCompAccess({ silent: true });
       state.ready = true;
       state.checking = false;
       notify();
@@ -294,6 +413,7 @@
         const support = await np.isBillingSupported();
         if (support && support.isBillingSupported === false) {
           applyCacheFallback("In-app purchases are not available on this device.");
+          await refreshCompAccess({ silent: true });
           state.ready = true;
           state.checking = false;
           notify();
@@ -306,6 +426,7 @@
     } catch (err) {
       applyCacheFallback((err && err.message) || "Could not reach the store.");
     }
+    await refreshCompAccess({ silent: true });
     state.ready = true;
     state.checking = false;
     notify();
@@ -400,9 +521,11 @@
     }
     const cache = readCache();
     if (cacheStillValid(cache)) {
-      state.entitled = true;
+      state.storeEntitled = true;
       state.source = "cache";
     }
+    applyCompCache();
+    syncEntitled();
     await loadProducts();
     return refreshEntitlement();
   }
@@ -424,6 +547,7 @@
 
   const api = {
     CACHE_KEY: CACHE_KEY,
+    COMP_CACHE_KEY: COMP_CACHE_KEY,
     GRACE_MS: GRACE_MS,
     MONTHLY_ID: MONTHLY_ID,
     YEARLY_ID: YEARLY_ID,
@@ -441,6 +565,9 @@
     selectPlan: selectPlan,
     isCancel: isCancel,
     refreshEntitlement: refreshEntitlement,
+    refreshCompAccess: refreshCompAccess,
+    clearComplimentary: clearComplimentary,
+    compRowValid: compRowValid,
     purchase: purchase,
     restore: restore,
     manage: manage,

@@ -409,5 +409,7 @@ async function testRestSync() {
   assert.ok(/progress-photos/.test(sql));
   assert.ok(/partner_links/.test(sql));
   assert.ok(!/delete from storage\.objects/.test(sql));
+  assert.ok(/protect_from_deletion/.test(sql));
+  assert.ok(/comp_access/.test(sql));
   assert.ok(!/service_role/.test(sql) || true);
 }

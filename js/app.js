@@ -78,6 +78,7 @@
   let foodsReady = false;
   let foodsError = "";
   let tab = "today";
+  let paywallAuth = { open: false, email: "", password: "", error: "", busy: false, noAccess: false };
   let dayISO = C.localISODate();
   let sheet = null; // { type, ... }
   let sheetStack = [];
@@ -285,7 +286,15 @@
     );
   }
 
+  function capturePaywallAuth() {
+    const email = document.getElementById("paywall-email");
+    const password = document.getElementById("paywall-password");
+    if (email) paywallAuth.email = email.value;
+    if (password) paywallAuth.password = password.value;
+  }
+
   function renderPaywall() {
+    capturePaywallAuth();
     const billing = window.PPBilling;
     const snap = billing ? billing.snapshot() : { ready: false, checking: true, error: "", busy: "" };
     const plans = billing ? billing.displayPlans() : null;
@@ -336,6 +345,20 @@
     html += '<p class="disclaimer pay-disclose">' + disclose + "</p>";
     if (snap.error && !snap.productsFailed) html += '<div class="note">' + esc(snap.error) + "</div>";
     html += '<button class="btn btn-ghost btn-block" data-act="billing-restore"' + (snap.busy ? " disabled" : "") + ">Restore purchases</button>";
+    if (cloud && cloud.isEnabled && cloud.isEnabled()) {
+      if (paywallAuth.open) {
+        html += '<div class="card paywall-signin" id="paywall-signin"><h2>Sign in</h2>';
+        html += '<p class="hint" style="margin-top:0">Use the email and password for an account that has been granted access.</p>';
+        if (paywallAuth.error) html += '<div class="note">' + esc(paywallAuth.error) + "</div>";
+        html += '<label class="field">Email<input id="paywall-email" type="email" inputmode="email" autocomplete="email" value="' + esc(paywallAuth.email) + '"></label>';
+        html += '<label class="field">Password<input id="paywall-password" type="password" autocomplete="current-password" value="' + esc(paywallAuth.password || "") + '"></label>';
+        html += '<button class="btn btn-primary btn-block" data-act="paywall-signin"' + (paywallAuth.busy ? " disabled" : "") + ">" + (paywallAuth.busy ? "Signing in…" : "Sign in") + "</button>";
+        html += '<button class="btn btn-ghost btn-block" data-act="paywall-signin-cancel">Cancel</button></div>';
+      } else {
+        html += '<p class="paywall-signin-link"><button type="button" class="btn-text" data-act="paywall-signin-open">Sign in</button></p>';
+      }
+      if (paywallAuth.noAccess) html += '<div class="note">This account does not have complimentary access.</div>';
+    }
     html += '<div class="paywall-links">';
     html += '<button class="btn-text" data-act="export-backup">Export my data</button>';
     if (cloud && cloud.isSignedIn && cloud.isSignedIn()) {
@@ -6295,10 +6318,54 @@
         });
       return;
     }
+    if (act === "paywall-signin-open") {
+      paywallAuth.open = true;
+      paywallAuth.error = "";
+      render();
+      return;
+    }
+    if (act === "paywall-signin-cancel") {
+      paywallAuth.open = false;
+      paywallAuth.error = "";
+      render();
+      return;
+    }
+    if (act === "paywall-signin") {
+      const cloud = rootCloud();
+      const billing = window.PPBilling;
+      if (!cloud || !billing) return;
+      const email = ((document.getElementById("paywall-email") || {}).value || "").trim();
+      const password = (document.getElementById("paywall-password") || {}).value || "";
+      paywallAuth = { open: true, email: email, error: "", busy: true, noAccess: false };
+      render();
+      cloud
+        .signInPassword(email, password)
+        .then(() => billing.refreshEntitlement({ silent: true }))
+        .then((snap) => {
+          paywallAuth.busy = false;
+          if (snap && snap.entitled) {
+            paywallAuth.open = false;
+            paywallAuth.noAccess = false;
+            toast("Signed in.");
+          } else {
+            paywallAuth.open = false;
+            paywallAuth.noAccess = true;
+          }
+          render();
+        })
+        .catch((err) => {
+          paywallAuth.busy = false;
+          paywallAuth.error = err.message || "Could not sign in.";
+          render();
+        });
+      return;
+    }
     if (act === "sign-out") {
       const cloud = rootCloud();
       if (!cloud) return;
       cloud.signOut().then(() => {
+        if (window.PPBilling && window.PPBilling.clearComplimentary) window.PPBilling.clearComplimentary();
+        paywallAuth.noAccess = false;
         toast("Signed out. Your data is still on this phone.");
         render();
       });
@@ -6312,6 +6379,7 @@
       cloud
         .deleteAccount()
         .then(() => {
+          if (window.PPBilling && window.PPBilling.clearComplimentary) window.PPBilling.clearComplimentary();
           if (alsoLocal) {
             state = defaultState();
             localStorage.removeItem(STORE_KEY);
@@ -6421,6 +6489,7 @@
     }
     if (window.PPBilling) {
       window.PPBilling.onChange(() => {
+        if (paywallAuth.open) return;
         if (window.PPBilling.shouldGate() || (window.PPBilling.gated() && tab === "profile")) render();
       });
       window.PPBilling.init().then(() => {
@@ -6444,7 +6513,9 @@
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "hidden") writeStateNow();
       if (document.visibilityState === "visible" && window.PPBilling && window.PPBilling.gated()) {
-        window.PPBilling.refreshEntitlement({ silent: true }).then(() => render()).catch(() => {});
+        window.PPBilling.refreshEntitlement({ silent: true }).then(() => {
+          if (!paywallAuth.open) render();
+        }).catch(() => {});
       }
     });
     if ("serviceWorker" in navigator && location.protocol !== "file:") {
@@ -6508,6 +6579,11 @@
       }
       if (boot && boot.via && window.PPCloud && window.PPCloud.isSignedIn()) {
         signedInViaLinkNote = true;
+      }
+      if (window.PPBilling && window.PPBilling.gated()) {
+        try {
+          await window.PPBilling.refreshEntitlement({ silent: true });
+        } catch (err) {}
       }
     }
     render();
