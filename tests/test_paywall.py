@@ -155,6 +155,56 @@ def run_engine(browser, engine_name):
     page.wait_for_selector(".tabbar", timeout=10000)
     context.close()
 
+    # Complimentary access: sign in on the paywall, unlock, then sign out
+    context = browser.new_context(viewport={"width": 390, "height": 844})
+    page = context.new_page()
+    page.add_init_script(MOCK_JS)
+    page.add_init_script(
+        """(() => {
+          window.__ppCompRows = [];
+          const orig = window.fetch.bind(window);
+          window.fetch = async (url, opts) => {
+            const u = String(url);
+            if (u.includes("/auth/v1/token") && u.includes("grant_type=password")) {
+              return new Response(JSON.stringify({
+                access_token: "tok", refresh_token: "ref", expires_in: 3600,
+                user: { id: "review-user", email: "review@example.com" }
+              }), { status: 200, headers: { "Content-Type": "application/json" } });
+            }
+            if (u.includes("/rest/v1/comp_access")) {
+              return new Response(JSON.stringify(window.__ppCompRows || []), {
+                status: 200, headers: { "Content-Type": "application/json" }
+              });
+            }
+            if (u.includes("supabase.co")) {
+              return new Response("[]", { status: 200, headers: { "Content-Type": "application/json" } });
+            }
+            return orig(url, opts);
+          };
+        })()"""
+    )
+    page.goto(origin + "/index.html", wait_until="domcontentloaded")
+    wait_app(page)
+    page.evaluate(SEED)
+    page.wait_for_selector("#paywall", timeout=15000)
+    page.locator("[data-act='paywall-signin-open']").click()
+    page.fill("#paywall-email", "review@example.com")
+    page.fill("#paywall-password", "review-pass")
+    page.locator("[data-act='paywall-signin']").click()
+    page.wait_for_selector("text=This account does not have complimentary access.", timeout=15000)
+    assert page.locator("#paywall").count() == 1
+
+    page.evaluate("() => { window.__ppCompRows = [{ user_id: 'review-user', expires_at: null }]; }")
+    page.locator("[data-act='paywall-signin-open']").click()
+    page.fill("#paywall-email", "review@example.com")
+    page.fill("#paywall-password", "review-pass")
+    page.locator("[data-act='paywall-signin']").click()
+    page.wait_for_selector(".tabbar", timeout=15000)
+    page.evaluate("() => window.PPApp.setTab('profile')")
+    page.locator("[data-act='sign-out']").click()
+    page.wait_for_selector("#paywall", timeout=15000)
+    context.close()
+
 
 def main():
     httpd = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), Handler)

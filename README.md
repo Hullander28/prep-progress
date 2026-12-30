@@ -147,6 +147,7 @@ python3 tests/test_barcode_scan.py
 python3 tests/run_e2e.py
 python3 tests/test_independence.py
 python3 tests/test_paywall.py
+node tests/test_comp_access.js
 ```
 
 `tests/test_independence.py` walks the app and fails if a request leaves the allow-list: this origin, the Supabase project in `js/config.js`, Open Food Facts, and Google Gemini (only when a key is saved).

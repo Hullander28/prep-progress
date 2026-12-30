@@ -375,7 +375,7 @@ def check_sw():
     ]
     missing = [n for n in needed if n not in SW]
     assert not missing, missing
-    assert "pp-v24-" in SW
+    assert "pp-v25-" in SW
 
 
 def main():
