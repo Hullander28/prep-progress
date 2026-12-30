@@ -17,8 +17,8 @@ MOCK_JS = r"""
 (() => {
   const purchases = [];
   const products = [
-    { identifier: "com.crucibleworks.prepprogress.monthly", title: "Monthly", price: 10, priceString: "€9.99", currencyCode: "EUR" },
-    { identifier: "com.crucibleworks.prepprogress.yearly", title: "Yearly", price: 75, priceString: "€69.99", currencyCode: "EUR" }
+    { identifier: "monthly", planIdentifier: "com.crucibleworks.prepprogress.monthly", title: "Monthly", price: 9.99, priceString: "€9.99", currencyCode: "EUR", offerId: "trial" },
+    { identifier: "yearly", planIdentifier: "com.crucibleworks.prepprogress.yearly", title: "Yearly", price: 69.99, priceString: "€69.99", currencyCode: "EUR", offerId: "trial" }
   ];
   window.__ppPurchases = purchases;
   window.Capacitor = {
@@ -109,7 +109,10 @@ def run_engine(browser, engine_name):
     assert page.locator("a[href='./privacy.html']").count() >= 1
     assert page.locator("a[href*='stdeula']").count() >= 1
     assert page.locator("text=Export my data").count() >= 1
-    page.locator("[data-act='billing-buy'][data-plan='yearly']").click()
+    assert page.locator("[data-act='billing-select'][data-plan='yearly'][aria-pressed='true']").count() == 1
+    assert page.locator("[data-act='billing-buy']").inner_text() == "Start 7-day free trial"
+    assert page.locator("text=Apple ID").count() >= 1
+    page.locator("[data-act='billing-buy']").click()
     page.wait_for_selector(".tabbar", timeout=15000)
     assert page.locator("#paywall").count() == 0
 

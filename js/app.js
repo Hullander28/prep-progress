@@ -293,15 +293,18 @@
     const monthly = plans && plans.monthly;
     const terms = billing && billing.termsUrl ? billing.termsUrl() : "./terms.html";
     const cloud = rootCloud();
+    const selected = (snap && snap.selectedPlan) || "yearly";
+    const chosen = selected === "monthly" ? monthly : yearly;
+    const trial = !!(chosen && chosen.trial);
+    const ios = billing && billing.isIOS && billing.isIOS();
     let html = '<div class="paywall" id="paywall"><div class="paywall-inner">';
     html += '<div class="boot-mark" aria-hidden="true">' + ICONS.prep + "</div>";
     html += "<h1>Prep &amp; Progress</h1>";
-    html += '<p class="lede">Meal prep, training, and weight — on your phone. Start with a 7-day free trial.</p>';
+    html += '<p class="lede">Meal prep, training, and weight — on your phone.</p>';
     if (!snap.ready || snap.checking) html += '<p class="hint">Checking your subscription…</p>';
     if (yearly) {
-      html += '<button type="button" class="plan-card plan-year' + (snap.busy === "yearly" ? " busy" : "") + '" data-act="billing-buy" data-plan="yearly">';
-      html += '<span class="pill">Best value</span>';
-      html += "<strong>Yearly</strong>";
+      html += '<button type="button" class="plan-card plan-year' + (selected === "yearly" ? " on" : "") + '" data-act="billing-select" data-plan="yearly" aria-pressed="' + (selected === "yearly") + '">';
+      html += '<span class="plan-card-top"><strong>Yearly</strong><span class="pill pill-compact">Best value</span></span>';
       html += '<span class="plan-price">' + esc(yearly.priceString) + " / year</span>";
       if (plans.save > 0) {
         const saveLabel = yearly.fromStore && yearly.currencyCode && yearly.currencyCode !== "USD"
@@ -309,16 +312,29 @@
           : "$" + (Math.round(plans.save * 100) / 100).toFixed(2);
         html += '<span class="tiny">Save about ' + esc(saveLabel) + " vs paying monthly</span>";
       }
-      html += '<span class="tiny">7-day free trial, then ' + esc(yearly.priceString) + " per year</span></button>";
+      if (yearly.trial) html += '<span class="tiny">7-day free trial, then ' + esc(yearly.priceString) + " per year</span>";
+      html += "</button>";
     }
     if (monthly) {
-      html += '<button type="button" class="plan-card' + (snap.busy === "monthly" ? " busy" : "") + '" data-act="billing-buy" data-plan="monthly">';
+      html += '<button type="button" class="plan-card' + (selected === "monthly" ? " on" : "") + '" data-act="billing-select" data-plan="monthly" aria-pressed="' + (selected === "monthly") + '">';
       html += "<strong>Monthly</strong>";
       html += '<span class="plan-price">' + esc(monthly.priceString) + " / month</span>";
-      html += '<span class="tiny">7-day free trial, then ' + esc(monthly.priceString) + " per month</span></button>";
+      if (monthly.trial) html += '<span class="tiny">7-day free trial, then ' + esc(monthly.priceString) + " per month</span>";
+      html += "</button>";
     }
-    html += '<p class="disclaimer pay-disclose">Payment is charged to your Apple ID or Google Play account. The subscription renews automatically unless you cancel at least 24 hours before the end of the current period. Manage or cancel in your store account settings. If you start a free trial, unused trial time is forfeited when you buy a subscription where the store requires that.</p>';
-    if (snap.error) html += '<div class="note">' + esc(snap.error) + "</div>";
+    if (snap.productsFailed) {
+      html += '<div class="note">Store prices could not be loaded.</div>';
+      html += '<button class="btn btn-primary btn-block" data-act="billing-retry">Retry</button>';
+    } else {
+      html += '<button class="btn btn-primary btn-block pay-cta" data-act="billing-buy"' + (snap.busy ? " disabled" : "") + ">" + (trial ? "Start 7-day free trial" : "Subscribe") + "</button>";
+    }
+    const account = ios ? "Apple ID" : "Google Play account";
+    const store = ios ? "App Store" : "Google Play";
+    let disclose = "Payment is charged to your " + account + " when you confirm";
+    if (trial) disclose += ", or when the free trial ends";
+    disclose += ". The subscription renews automatically at " + esc(chosen ? chosen.priceString : "") + (selected === "yearly" ? " per year" : " per month") + " unless you cancel at least 24 hours before the end of the current period. Manage or cancel in your " + store + " subscription settings.";
+    html += '<p class="disclaimer pay-disclose">' + disclose + "</p>";
+    if (snap.error && !snap.productsFailed) html += '<div class="note">' + esc(snap.error) + "</div>";
     html += '<button class="btn btn-ghost btn-block" data-act="billing-restore"' + (snap.busy ? " disabled" : "") + ">Restore purchases</button>";
     html += '<div class="paywall-links">';
     html += '<button class="btn-text" data-act="export-backup">Export my data</button>';
@@ -6138,17 +6154,31 @@
       }
       return;
     }
+    if (act === "billing-select") {
+      const billing = window.PPBilling;
+      if (!billing) return;
+      billing.selectPlan(el.getAttribute("data-plan"));
+      render();
+      return;
+    }
+    if (act === "billing-retry") {
+      const billing = window.PPBilling;
+      if (!billing) return;
+      billing.loadProducts().then(() => render()).catch(() => render());
+      return;
+    }
     if (act === "billing-buy") {
       const billing = window.PPBilling;
       if (!billing) return;
+      const plan = (billing.snapshot() && billing.snapshot().selectedPlan) || "yearly";
       billing
-        .purchase(el.getAttribute("data-plan"))
+        .purchase(plan)
         .then(() => {
           toast("Subscription active.");
           render();
         })
         .catch((err) => {
-          toast(err.message || "Purchase was not completed.");
+          if (!(err && err.cancelled)) toast("The purchase could not be completed. Try again, or restore purchases.");
           render();
         });
       return;

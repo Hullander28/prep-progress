@@ -51,6 +51,8 @@ const normalized = B.normalizeProducts([
 assert.strictEqual(normalized.monthly.priceString, "€9.99");
 assert.strictEqual(normalized.monthly.fromStore, true);
 assert.strictEqual(normalized.yearly.priceString, "$75.00");
+assert.strictEqual(normalized.monthly.trial, true);
+assert.strictEqual(normalized.yearly.trial, false);
 
 const fallbackOnly = B.normalizeProducts([
   { identifier: "yearly", planIdentifier: B.YEARLY_ID, title: "Yearly", price: 0, priceString: "Free" },
@@ -70,7 +72,10 @@ assert.ok(nativeSrc.includes("android.permission.health.READ_STEPS"));
 assert.ok(nativeSrc.includes("android.permission.health.READ_HEART_RATE"));
 assert.ok(nativeSrc.includes("android.permission.health.READ_WEIGHT"));
 assert.ok(nativeSrc.includes("NSHealthShareUsageDescription"));
-assert.ok(/Do not add `NSHealthUpdateUsageDescription`/.test(nativeSrc));
+assert.ok(nativeSrc.includes("NSHealthUpdateUsageDescription"));
+assert.ok(nativeSrc.includes("freeTrialOffer"));
+assert.ok(B.isCancel({ message: "User cancelled" }));
+assert.ok(B.isCancel({ message: "Purchase is not purchased" }));
 assert.ok(!/READ_SLEEP|READ_RESTING_HEART_RATE|READ_EXERCISE/.test(nativeSrc));
 
 const health = fs.readFileSync(path.join(root, "privacy-health.html"), "utf8");

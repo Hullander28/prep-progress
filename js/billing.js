@@ -21,6 +21,8 @@
     entitled: false,
     source: "",
     products: { monthly: null, yearly: null },
+    productsFailed: false,
+    selectedPlan: "yearly",
     error: "",
     busy: "",
     lastCheckedAt: 0,
@@ -79,6 +81,8 @@
       entitled: state.entitled,
       source: state.source,
       products: state.products,
+      productsFailed: state.productsFailed,
+      selectedPlan: state.selectedPlan,
       error: state.error,
       busy: state.busy,
       gated: gated(),
@@ -190,7 +194,8 @@
       if (!rows.length) return;
       const paid = rows.filter((p) => !looksFree(p));
       const pick = paid[0] || rows[0];
-      const trial = rows.some((p) => looksFree(p) || p.offerId);
+      const intro = pick.introductoryPrice || rows.map((p) => p.introductoryPrice).find(Boolean);
+      const trial = rows.some((p) => looksFree(p) || p.offerId) || !!(intro && (Number(intro.price) === 0 || /free/i.test(String(intro.priceString || ""))));
       const fallback = FALLBACK[key];
       const useFallback = !pick.priceString || looksFree(pick);
       out[key] = {
@@ -200,7 +205,7 @@
         price: useFallback ? fallback.price : Number(pick.price) || fallback.price,
         currencyCode: pick.currencyCode || "USD",
         fromStore: !useFallback,
-        trial: true,
+        trial: trial,
         productId: PLANS[key].productId,
         basePlan: PLANS[key].basePlan,
         raw: pick,
@@ -216,7 +221,7 @@
       priceString: FALLBACK.monthly.priceString,
       price: FALLBACK.monthly.price,
       fromStore: false,
-      trial: true,
+      trial: false,
       productId: MONTHLY_ID,
       basePlan: "monthly",
     };
@@ -226,7 +231,7 @@
       priceString: FALLBACK.yearly.priceString,
       price: FALLBACK.yearly.price,
       fromStore: false,
-      trial: true,
+      trial: false,
       productId: YEARLY_ID,
       basePlan: "yearly",
     };
@@ -238,14 +243,31 @@
 
   async function loadProducts() {
     const np = plugin();
-    if (!np || !np.getProducts) return displayPlans();
+    if (!np || !np.getProducts) {
+      state.productsFailed = true;
+      return displayPlans();
+    }
     try {
       const res = await np.getProducts({ productIdentifiers: productIds(), productType: "subs" });
       state.products = normalizeProducts((res && res.products) || []);
+      state.productsFailed = !(state.products.monthly && state.products.monthly.fromStore) && !(state.products.yearly && state.products.yearly.fromStore);
+      if (!state.productsFailed) state.error = "";
     } catch (err) {
-      state.error = (err && err.message) || "Could not load store prices.";
+      state.productsFailed = true;
+      state.error = "Store prices could not be loaded.";
     }
     return displayPlans();
+  }
+
+  function selectPlan(planKey) {
+    if (PLANS[planKey]) state.selectedPlan = planKey;
+    notify();
+    return snapshot();
+  }
+
+  function isCancel(err) {
+    const msg = String((err && (err.message || err.errorMessage)) || err || "");
+    return /user cancell?ed|purchase is not purchased|canceled|cancelled/i.test(msg);
   }
 
   async function refreshEntitlement(opts) {
@@ -299,20 +321,31 @@
     state.error = "";
     notify();
     try {
-      await np.purchaseProduct({
+      const tx = await np.purchaseProduct({
         productIdentifier: plan.productId,
         planIdentifier: plan.basePlan,
         productType: "subs",
         quantity: 1,
       });
-      await refreshEntitlement({ silent: true });
-      if (!state.entitled) {
-        const res = np.getPurchases ? await np.getPurchases({ productType: "subs" }) : { purchases: [] };
+      const fromPurchase = purchaseActive(tx);
+      if (fromPurchase) rememberEntitlement([tx]);
+      try {
+        await refreshEntitlement({ silent: true });
+      } catch (err) {}
+      if (!state.entitled && fromPurchase) rememberEntitlement([tx]);
+      if (!state.entitled && np.getPurchases) {
+        const res = await np.getPurchases({ productType: "subs" });
         rememberEntitlement((res && res.purchases) || []);
       }
       if (!state.entitled) throw new Error("The store did not confirm an active subscription.");
     } catch (err) {
-      state.error = (err && err.message) || "Purchase was not completed.";
+      if (isCancel(err)) {
+        state.error = "";
+        const cancel = new Error("cancelled");
+        cancel.cancelled = true;
+        throw cancel;
+      }
+      state.error = "The purchase could not be completed. Try again, or restore purchases.";
       throw err;
     } finally {
       state.busy = "";
@@ -405,6 +438,8 @@
     cacheStillValid: cacheStillValid,
     normalizeProducts: normalizeProducts,
     loadProducts: loadProducts,
+    selectPlan: selectPlan,
+    isCancel: isCancel,
     refreshEntitlement: refreshEntitlement,
     purchase: purchase,
     restore: restore,

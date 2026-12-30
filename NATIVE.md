@@ -55,7 +55,34 @@ Product IDs:
 
 Create both as auto-renewing subscriptions in one subscription group. Add a 7-day free trial: on Apple, an introductory offer of 7 days free; on Google Play, a 7-day free trial offer on each base plan.
 
-On Android, `purchaseProduct` requires `planIdentifier` set to the **base plan id** (`monthly` or `yearly`). `productIdentifier` is the subscription id. Version 7.19.3 does not accept `offerToken` on `purchaseProduct`; it selects the first offer whose base plan matches. Put the free-trial offer on those base plans and confirm in Play Console that eligible testers receive the trial.
+On Android, `purchaseProduct` requires `planIdentifier` set to the **base plan id** (`monthly` or `yearly`). `productIdentifier` is the subscription id. Version 7.19.3 does not accept `offerToken` on `purchaseProduct`. In `NativePurchasesPlugin.java`, the purchase loop keeps the **first** `SubscriptionOfferDetails` whose `getBasePlanId()` equals `planIdentifier`. If Play returns the paid base offer before the free-trial offer, the trial is skipped.
+
+Patch that loop in the wrapper’s copied plugin source (or a patch-package) so a matching offer with a free pricing phase wins:
+
+```java
+ProductDetails.SubscriptionOfferDetails selectedOfferDetails = null;
+ProductDetails.SubscriptionOfferDetails freeTrialOffer = null;
+for (ProductDetails.SubscriptionOfferDetails offerDetails : productDetailsItem.getSubscriptionOfferDetails()) {
+    if (!offerDetails.getBasePlanId().equals(planIdentifier)) continue;
+    if (selectedOfferDetails == null) selectedOfferDetails = offerDetails;
+    if (offerDetails.getPricingPhases() != null) {
+        for (ProductDetails.PricingPhase phase : offerDetails.getPricingPhases().getPricingPhaseList()) {
+            if (phase.getPriceAmountMicros() == 0) {
+                freeTrialOffer = offerDetails;
+                break;
+            }
+        }
+    }
+}
+if (freeTrialOffer != null) selectedOfferDetails = freeTrialOffer;
+if (selectedOfferDetails == null) {
+    selectedOfferDetails = productDetailsItem.getSubscriptionOfferDetails().get(0);
+}
+```
+
+Play only returns offers the current account is eligible for, so a free phase on a returned offer means that user can start the trial. After the patch, confirm a license tester sees the free trial on the Play purchase sheet.
+
+`purchaseProduct` resolves with a `Transaction`. On iOS that object includes `productIdentifier`, `expirationDate`, and `isActive`. On Android it includes `productIdentifier` (the subscription id) and `purchaseState` `"1"` when Play reports `PURCHASED`. The plugin auto-acknowledges when `autoAcknowledgePurchases` is left at its default `true`. A cancelled sheet rejects with `User cancelled` on iOS and `Purchase is not purchased` on Android; the app treats both as a cancel and shows no error.
 
 The paywall shows `product.priceString` from the store. If the store is unreachable, or Android returns only a free-trial pricing phase (`price` 0), the UI falls back to `$10.00` and `$75.00`.
 
@@ -106,14 +133,14 @@ The web app looks for `window.Capacitor.Plugins.Health` and calls `isAvailable`,
 
 ### iOS HealthKit
 
-In Xcode, enable the **HealthKit** capability. Add only this usage string:
+In Xcode, enable the **HealthKit** capability. Add both usage strings. `@capgo/capacitor-health@7.2.15` links HealthKit write APIs (`requestAuthorization(toShare:)` and `HKHealthStore.save`) even though this app only reads, and App Store processing can reject a build that is missing the update string:
 
 ```xml
 <key>NSHealthShareUsageDescription</key>
 <string>Prep &amp; Progress can read steps, heart rate, and weight from Apple Health when you turn on Health sync.</string>
+<key>NSHealthUpdateUsageDescription</key>
+<string>Prep &amp; Progress does not save data to Apple Health. This permission is unused.</string>
 ```
-
-Do not add `NSHealthUpdateUsageDescription`. The app does not write HealthKit samples.
 
 ### Android Health Connect
 

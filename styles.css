@@ -2004,11 +2004,17 @@ html.gym-resting .gym-rest-banner {
   gap: 4px;
 }
 .plan-card.plan-year {
+  border-color: var(--line);
+}
+.plan-card.on {
   border-color: var(--accent);
   box-shadow: 0 10px 24px var(--accent-glow);
 }
+.plan-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pill-compact { padding: 2px 8px; font-size: 0.7rem; }
 .plan-price { font-size: 1.25rem; font-weight: 750; letter-spacing: -0.03em; }
-.pay-disclose { margin: 8px 0 14px; }
+.pay-cta { margin-top: 4px; }
+.pay-disclose { margin: 10px 0 14px; }
 .paywall-links { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 14px 0; }
 .paywall a { color: var(--accent-2); }
 
