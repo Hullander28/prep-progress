@@ -27,10 +27,14 @@
     productsFailed: false,
     selectedPlan: "yearly",
     error: "",
+    notice: "",
+    diagnostic: "",
     busy: "",
     lastCheckedAt: 0,
   };
   let listeners = [];
+  let purchaseTimeoutMs = 120000;
+  let purchaseSeq = 0;
 
   function plugin() {
     const cap = root.Capacitor;
@@ -89,6 +93,8 @@
       productsFailed: state.productsFailed,
       selectedPlan: state.selectedPlan,
       error: state.error,
+      notice: state.notice,
+      diagnostic: state.diagnostic,
       busy: state.busy,
       gated: gated(),
       lastCheckedAt: state.lastCheckedAt,
@@ -383,9 +389,108 @@
     return snapshot();
   }
 
+  function errorText(err) {
+    if (!err) return "";
+    if (typeof err === "string") return err;
+    return String(err.message || err.errorMessage || err.code || err.error || "");
+  }
+
   function isCancel(err) {
-    const msg = String((err && (err.message || err.errorMessage)) || err || "");
-    return /user cancell?ed|purchase is not purchased|canceled|cancelled/i.test(msg);
+    const msg = errorText(err).trim();
+    return /^(user cancell?ed|payment cancell?ed)$/i.test(msg);
+  }
+
+  function isPending(err) {
+    return /pending/i.test(errorText(err));
+  }
+
+  function isStoreClosed(err) {
+    return /^purchase is not purchased$/i.test(errorText(err).trim());
+  }
+
+  function diagnosticDetail(stage, err) {
+    let msg = errorText(err) || "unknown";
+    msg = msg.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[redacted]");
+    msg = msg.replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, "[id]");
+    msg = msg.replace(/\s+/g, " ").trim();
+    if (msg.length > 140) msg = msg.slice(0, 140);
+    return "stage: " + stage + " · " + msg;
+  }
+
+  function clearPaywallStatus() {
+    state.error = "";
+    state.notice = "";
+    state.diagnostic = "";
+  }
+
+  function setPurchaseTimeoutMs(ms) {
+    const n = Number(ms);
+    if (isFinite(n) && n > 0) purchaseTimeoutMs = n;
+    return purchaseTimeoutMs;
+  }
+
+  function withTimeout(promise, ms, stage) {
+    let timer = null;
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        const err = new Error("The store did not respond in time.");
+        err.timedOut = true;
+        err.stage = stage;
+        reject(err);
+      }, ms);
+    });
+    return Promise.race([promise, timeout]).then(
+      (value) => {
+        clearTimeout(timer);
+        return value;
+      },
+      (err) => {
+        clearTimeout(timer);
+        throw err;
+      }
+    );
+  }
+
+  async function confirmPurchase(tx) {
+    const fromPurchase = purchaseActive(tx);
+    if (fromPurchase) rememberEntitlement([tx]);
+    try {
+      await refreshEntitlement({ silent: true });
+    } catch (err) {}
+    if (!state.entitled && fromPurchase) rememberEntitlement([tx]);
+    const np = plugin();
+    if (!state.entitled && np && np.getPurchases) {
+      try {
+        const res = await np.getPurchases({ productType: "subs" });
+        rememberEntitlement((res && res.purchases) || []);
+      } catch (err) {}
+    }
+    return state.entitled;
+  }
+
+  function applyPurchaseFailure(err, stage) {
+    state.busy = "";
+    if (isCancel(err)) {
+      state.error = "";
+      state.notice = "Purchase cancelled.";
+      state.diagnostic = diagnosticDetail(stage, err);
+      return;
+    }
+    if (isPending(err)) {
+      state.error = "";
+      state.notice = "Purchase pending. The app unlocks when the store confirms it.";
+      state.diagnostic = diagnosticDetail(stage, err);
+      return;
+    }
+    if (isStoreClosed(err)) {
+      state.error = "";
+      state.notice = "The store closed without completing the purchase.";
+      state.diagnostic = diagnosticDetail(stage, err);
+      return;
+    }
+    state.notice = "";
+    state.error = "The purchase could not be completed. Try again, or restore purchases.";
+    state.diagnostic = diagnosticDetail(stage, err || { message: "unknown" });
   }
 
   async function refreshEntitlement(opts) {
@@ -422,7 +527,7 @@
       }
       const res = await np.getPurchases({ productType: "subs" });
       rememberEntitlement((res && res.purchases) || []);
-      state.error = "";
+      if (state.entitled) clearPaywallStatus();
     } catch (err) {
       applyCacheFallback((err && err.message) || "Could not reach the store.");
     }
@@ -436,61 +541,135 @@
   async function purchase(planKey) {
     const plan = PLANS[planKey];
     const np = plugin();
-    if (!plan) throw new Error("Unknown plan.");
-    if (!np || !np.purchaseProduct) throw new Error("Store billing is not available.");
+    if (!plan) {
+      applyPurchaseFailure({ message: "Unknown plan." }, "purchase_start");
+      notify();
+      throw new Error("Unknown plan.");
+    }
+    if (!np || !np.purchaseProduct) {
+      applyPurchaseFailure({ message: "Store billing is not available." }, "purchase_start");
+      notify();
+      throw new Error("Store billing is not available.");
+    }
+    const seq = ++purchaseSeq;
     state.busy = planKey;
-    state.error = "";
+    clearPaywallStatus();
     notify();
-    try {
-      const tx = await np.purchaseProduct({
+    const nativeCall = Promise.resolve().then(() =>
+      np.purchaseProduct({
         productIdentifier: plan.productId,
         planIdentifier: plan.basePlan,
         productType: "subs",
         quantity: 1,
-      });
-      const fromPurchase = purchaseActive(tx);
-      if (fromPurchase) rememberEntitlement([tx]);
-      try {
-        await refreshEntitlement({ silent: true });
-      } catch (err) {}
-      if (!state.entitled && fromPurchase) rememberEntitlement([tx]);
-      if (!state.entitled && np.getPurchases) {
-        const res = await np.getPurchases({ productType: "subs" });
-        rememberEntitlement((res && res.purchases) || []);
+      })
+    );
+    try {
+      const tx = await withTimeout(nativeCall, purchaseTimeoutMs, "purchase");
+      const unlocked = await confirmPurchase(tx);
+      if (seq === purchaseSeq) {
+        state.busy = "";
+        if (!unlocked) {
+          applyPurchaseFailure({ message: "The store did not confirm an active subscription." }, "purchase_confirm");
+          notify();
+          throw new Error("The store did not confirm an active subscription.");
+        }
+        clearPaywallStatus();
+        notify();
+      } else if (unlocked) {
+        notify();
       }
-      if (!state.entitled) throw new Error("The store did not confirm an active subscription.");
+      if (!unlocked) throw new Error("The store did not confirm an active subscription.");
     } catch (err) {
-      if (isCancel(err)) {
-        state.error = "";
-        const cancel = new Error("cancelled");
-        cancel.cancelled = true;
-        throw cancel;
+      if (err && err.timedOut) {
+        if (seq === purchaseSeq) {
+          state.busy = "";
+          state.error = "";
+          state.notice = "The store is taking longer than expected. If you finish the purchase, this app will unlock.";
+          state.diagnostic = diagnosticDetail("purchase_timeout", err);
+          notify();
+        }
+        nativeCall
+          .then(async (tx) => {
+            const unlocked = await confirmPurchase(tx);
+            if (unlocked) {
+              state.busy = "";
+              clearPaywallStatus();
+              notify();
+            } else if (seq === purchaseSeq && !state.entitled) {
+              applyPurchaseFailure({ message: "The store did not confirm an active subscription." }, "purchase_late");
+              notify();
+            }
+          })
+          .catch((lateErr) => {
+            if (state.entitled) return;
+            applyPurchaseFailure(lateErr, "purchase_late");
+            notify();
+          });
+        throw err;
       }
-      state.error = "The purchase could not be completed. Try again, or restore purchases.";
+      if (seq === purchaseSeq) {
+        applyPurchaseFailure(err, "purchase");
+        notify();
+      }
       throw err;
-    } finally {
-      state.busy = "";
-      notify();
     }
     return snapshot();
   }
 
   async function restore() {
     const np = plugin();
-    if (!np) throw new Error("Store billing is not available.");
+    if (!np) {
+      state.error = "Store billing is not available.";
+      state.diagnostic = diagnosticDetail("restore_start", { message: "Store billing is not available." });
+      notify();
+      throw new Error("Store billing is not available.");
+    }
     state.busy = "restore";
-    state.error = "";
+    clearPaywallStatus();
     notify();
+    const nativeCall = Promise.resolve().then(() => (np.restorePurchases ? np.restorePurchases() : null));
     try {
-      if (np.restorePurchases) await np.restorePurchases();
+      await withTimeout(nativeCall, purchaseTimeoutMs, "restore");
       await refreshEntitlement({ silent: true });
-      if (!state.entitled) throw new Error("No active subscription was found for this store account.");
+      state.busy = "";
+      if (!state.entitled) {
+        state.error = "No active subscription was found for this store account.";
+        state.diagnostic = diagnosticDetail("restore", { message: "no active subscription" });
+        notify();
+        throw new Error(state.error);
+      }
+      clearPaywallStatus();
+      notify();
     } catch (err) {
-      state.error = (err && err.message) || "Could not restore purchases.";
-      throw err;
-    } finally {
+      if (err && err.timedOut) {
+        state.busy = "";
+        state.error = "";
+        state.notice = "Restore is taking longer than expected. If the store finishes, this app will unlock.";
+        state.diagnostic = diagnosticDetail("restore_timeout", err);
+        notify();
+        nativeCall
+          .then(() => refreshEntitlement({ silent: true }))
+          .then(() => {
+            if (state.entitled) {
+              clearPaywallStatus();
+              notify();
+            }
+          })
+          .catch((lateErr) => {
+            if (state.entitled) return;
+            state.error = (lateErr && lateErr.message) || "Could not restore purchases.";
+            state.diagnostic = diagnosticDetail("restore_late", lateErr);
+            notify();
+          });
+        throw err;
+      }
+      if (!state.error) {
+        state.error = (err && err.message) || "Could not restore purchases.";
+        state.diagnostic = diagnosticDetail("restore", err);
+      }
       state.busy = "";
       notify();
+      throw err;
     }
     return snapshot();
   }
@@ -564,6 +743,9 @@
     loadProducts: loadProducts,
     selectPlan: selectPlan,
     isCancel: isCancel,
+    isPending: isPending,
+    diagnosticDetail: diagnosticDetail,
+    setPurchaseTimeoutMs: setPurchaseTimeoutMs,
     refreshEntitlement: refreshEntitlement,
     refreshCompAccess: refreshCompAccess,
     clearComplimentary: clearComplimentary,

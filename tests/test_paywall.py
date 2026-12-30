@@ -205,6 +205,86 @@ def run_engine(browser, engine_name):
     page.wait_for_selector("#paywall", timeout=15000)
     context.close()
 
+    # Cancel, store error, pending, hang timeout, and a purchase that finishes after the timeout
+    context = browser.new_context(viewport={"width": 390, "height": 844})
+    page = context.new_page()
+    page.add_init_script(MOCK_JS)
+    page.goto(origin + "/index.html", wait_until="domcontentloaded")
+    wait_app(page)
+    page.evaluate(SEED)
+    page.wait_for_selector("#paywall", timeout=15000)
+
+    page.evaluate(
+        """() => {
+          window.Capacitor.Plugins.NativePurchases.purchaseProduct = async () => {
+            throw new Error("User cancelled");
+          };
+        }"""
+    )
+    page.locator("[data-act='billing-buy']").click()
+    page.wait_for_selector("#paywall-status", timeout=10000)
+    assert "Purchase cancelled." in page.locator("#paywall-status").inner_text()
+    assert "stage: purchase" in page.locator("#paywall-diagnostic").inner_text()
+    assert "User cancelled" in page.locator("#paywall-diagnostic").inner_text()
+    assert page.locator("#paywall").count() == 1
+
+    page.evaluate(
+        """() => {
+          window.Capacitor.Plugins.NativePurchases.purchaseProduct = async () => {
+            throw new Error("Cannot find product for id com.crucibleworks.prepprogress.yearly");
+          };
+        }"""
+    )
+    page.locator("[data-act='billing-buy']").click()
+    page.wait_for_selector("#paywall-error", timeout=10000)
+    assert "could not be completed" in page.locator("#paywall-error").inner_text()
+    diag = page.locator("#paywall-diagnostic").inner_text()
+    assert "Cannot find product" in diag
+    assert "cancelled" not in diag.lower()
+
+    page.evaluate(
+        """() => {
+          window.Capacitor.Plugins.NativePurchases.purchaseProduct = async () => {
+            throw new Error("Transaction pending");
+          };
+        }"""
+    )
+    page.locator("[data-act='billing-buy']").click()
+    page.wait_for_selector("text=Purchase pending", timeout=10000)
+    assert "stage: purchase" in page.locator("#paywall-diagnostic").inner_text()
+
+    page.evaluate(
+        """() => {
+          window.PPBilling.setPurchaseTimeoutMs(1500);
+          window.__ppLateResolve = null;
+          window.Capacitor.Plugins.NativePurchases.purchaseProduct = () => new Promise((resolve) => {
+            window.__ppLateResolve = resolve;
+          });
+        }"""
+    )
+    page.locator("[data-act='billing-buy']").click()
+    page.wait_for_selector("text=Waiting for the store", timeout=5000)
+    assert page.locator("[data-act='billing-buy']").is_disabled()
+    page.wait_for_selector("text=taking longer", timeout=5000)
+    assert not page.locator("[data-act='billing-buy']").is_disabled()
+    assert "purchase_timeout" in page.locator("#paywall-diagnostic").inner_text()
+    page.evaluate(
+        """() => {
+          const row = {
+            productIdentifier: "com.crucibleworks.prepprogress.yearly",
+            transactionId: "late-txn",
+            isActive: true,
+            purchaseState: "1",
+            expirationDate: new Date(Date.now() + 86400000).toISOString()
+          };
+          window.__ppPurchases.splice(0, window.__ppPurchases.length, row);
+          window.__ppLateResolve(row);
+        }"""
+    )
+    page.wait_for_selector(".tabbar", timeout=10000)
+    assert page.locator("#paywall").count() == 0
+    context.close()
+
 
 def main():
     httpd = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), Handler)

@@ -2015,6 +2015,8 @@ html.gym-resting .gym-rest-banner {
 .plan-price { font-size: 1.25rem; font-weight: 750; letter-spacing: -0.03em; }
 .pay-cta { margin-top: 4px; }
 .pay-disclose { margin: 10px 0 14px; }
+.pay-status { margin: 0 0 10px; font-weight: 650; }
+.pay-diag { margin: 0 0 12px; word-break: break-word; }
 .paywall-links { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 14px 0; }
 .paywall-signin-link { text-align: center; margin: 10px 0 0; }
 .paywall-signin { margin-top: 14px; }

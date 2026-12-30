@@ -75,8 +75,19 @@ assert.ok(nativeSrc.includes("NSHealthShareUsageDescription"));
 assert.ok(nativeSrc.includes("NSHealthUpdateUsageDescription"));
 assert.ok(nativeSrc.includes("freeTrialOffer"));
 assert.ok(B.isCancel({ message: "User cancelled" }));
-assert.ok(B.isCancel({ message: "Purchase is not purchased" }));
+assert.ok(B.isCancel({ message: "User canceled" }));
+assert.ok(!B.isCancel({ message: "Purchase is not purchased" }));
+assert.ok(!B.isCancel({ message: "The request was cancelled by the network" }));
+assert.ok(!B.isCancel({ message: "Cannot find product for id com.crucibleworks.prepprogress.yearly" }));
+assert.ok(B.isPending({ message: "Transaction pending" }));
+assert.ok(nativeSrc.includes("purchase(confirmIn:"));
 assert.ok(!/READ_SLEEP|READ_RESTING_HEART_RATE|READ_EXERCISE/.test(nativeSrc));
+
+const detail = B.diagnosticDetail("purchase", { message: "Cannot find product for id yearly user@example.com" });
+assert.ok(detail.includes("stage: purchase"));
+assert.ok(detail.includes("Cannot find product"));
+assert.ok(!detail.includes("user@example.com"));
+assert.ok(!detail.includes("@"));
 
 const health = fs.readFileSync(path.join(root, "privacy-health.html"), "utf8");
 assert.ok(/steps/.test(health) && /heart rate/.test(health) && /weight/.test(health));
@@ -84,4 +95,158 @@ assert.ok(!/sleep|workout/i.test(health));
 assert.ok(health.includes("info@crucibleworksgames.com"));
 assert.ok(!health.includes("gmail.com"));
 
-console.log("test_billing.js ok");
+async function withPlugin(plugin, fn) {
+  const local = {};
+  const sandbox = {
+    console,
+    module: { exports: {} },
+    exports: {},
+    setTimeout,
+    clearTimeout,
+    localStorage: {
+      getItem: (k) => (Object.prototype.hasOwnProperty.call(local, k) ? local[k] : null),
+      setItem: (k, v) => {
+        local[k] = String(v);
+      },
+      removeItem: (k) => {
+        delete local[k];
+      },
+    },
+    PPNative: { isNative: () => true },
+    Capacitor: {
+      isNativePlatform: () => true,
+      getPlatform: () => "ios",
+      Plugins: { NativePurchases: plugin },
+    },
+  };
+  sandbox.globalThis = sandbox;
+  sandbox.window = sandbox;
+  vm.runInNewContext(fs.readFileSync(path.join(root, "js/billing.js"), "utf8"), sandbox);
+  return fn(sandbox.PPBilling);
+}
+
+function activeTx(id) {
+  return {
+    productIdentifier: id,
+    transactionId: "txn-" + id,
+    isActive: true,
+    purchaseState: "1",
+    expirationDate: new Date(Date.now() + 86400000).toISOString(),
+  };
+}
+
+(async () => {
+  await withPlugin(
+    {
+      purchaseProduct: async () => {
+        throw new Error("User cancelled");
+      },
+      getPurchases: async () => ({ purchases: [] }),
+    },
+    async (billing) => {
+      try {
+        await billing.purchase("yearly");
+        throw new Error("cancel should reject");
+      } catch (err) {
+        assert.ok(billing.isCancel(err));
+      }
+      const snap = billing.snapshot();
+      assert.strictEqual(snap.notice, "Purchase cancelled.");
+      assert.ok(snap.diagnostic.includes("stage: purchase"));
+      assert.ok(snap.diagnostic.includes("User cancelled"));
+      assert.strictEqual(snap.error, "");
+    }
+  );
+
+  await withPlugin(
+    {
+      purchaseProduct: async () => {
+        throw new Error("Cannot find product for id com.crucibleworks.prepprogress.yearly");
+      },
+      getPurchases: async () => ({ purchases: [] }),
+    },
+    async (billing) => {
+      try {
+        await billing.purchase("yearly");
+        throw new Error("missing product should reject");
+      } catch (err) {
+        assert.ok(!billing.isCancel(err));
+      }
+      const snap = billing.snapshot();
+      assert.ok(snap.error.includes("could not be completed"));
+      assert.ok(snap.diagnostic.includes("Cannot find product"));
+      assert.strictEqual(snap.notice, "");
+    }
+  );
+
+  await withPlugin(
+    {
+      purchaseProduct: async () => {
+        throw new Error("Purchase is not purchased");
+      },
+      getPurchases: async () => ({ purchases: [] }),
+    },
+    async (billing) => {
+      try {
+        await billing.purchase("yearly");
+        throw new Error("store close should reject");
+      } catch (err) {}
+      const snap = billing.snapshot();
+      assert.strictEqual(snap.notice, "The store closed without completing the purchase.");
+      assert.ok(snap.diagnostic.includes("Purchase is not purchased"));
+      assert.ok(!billing.isCancel({ message: "Purchase is not purchased" }));
+    }
+  );
+
+  await withPlugin(
+    {
+      purchaseProduct: () => new Promise(() => {}),
+      getPurchases: async () => ({ purchases: [] }),
+    },
+    async (billing) => {
+      billing.setPurchaseTimeoutMs(40);
+      const started = Date.now();
+      try {
+        await billing.purchase("yearly");
+        throw new Error("hang should time out");
+      } catch (err) {
+        assert.ok(err.timedOut);
+      }
+      assert.ok(Date.now() - started < 1000);
+      const snap = billing.snapshot();
+      assert.strictEqual(snap.busy, "");
+      assert.ok(snap.notice.includes("taking longer"));
+      assert.ok(snap.diagnostic.includes("purchase_timeout"));
+    }
+  );
+
+  let finishLate;
+  await withPlugin(
+    {
+      purchaseProduct: () =>
+        new Promise((resolve) => {
+          finishLate = resolve;
+        }),
+      getPurchases: async () => ({ purchases: [activeTx("com.crucibleworks.prepprogress.yearly")] }),
+    },
+    async (billing) => {
+      billing.setPurchaseTimeoutMs(30);
+      try {
+        await billing.purchase("yearly");
+        throw new Error("late purchase should time out first");
+      } catch (err) {
+        assert.ok(err.timedOut);
+      }
+      assert.strictEqual(billing.snapshot().entitled, false);
+      finishLate(activeTx("com.crucibleworks.prepprogress.yearly"));
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      assert.strictEqual(billing.snapshot().entitled, true);
+      assert.strictEqual(billing.shouldGate(), false);
+    }
+  );
+
+  console.log("test_billing.js ok");
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

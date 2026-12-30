@@ -335,7 +335,9 @@
       html += '<div class="note">Store prices could not be loaded.</div>';
       html += '<button class="btn btn-primary btn-block" data-act="billing-retry">Retry</button>';
     } else {
-      html += '<button class="btn btn-primary btn-block pay-cta" data-act="billing-buy"' + (snap.busy ? " disabled" : "") + ">" + (trial ? "Start 7-day free trial" : "Subscribe") + "</button>";
+      let buyLabel = trial ? "Start 7-day free trial" : "Subscribe";
+      if (snap.busy && snap.busy !== "restore") buyLabel = ios ? "Contacting the App Store…" : "Contacting Google Play…";
+      html += '<button class="btn btn-primary btn-block pay-cta" data-act="billing-buy"' + (snap.busy ? " disabled" : "") + ">" + buyLabel + "</button>";
     }
     const account = ios ? "Apple ID" : "Google Play account";
     const store = ios ? "App Store" : "Google Play";
@@ -343,8 +345,14 @@
     if (trial) disclose += ", or when the free trial ends";
     disclose += ". The subscription renews automatically at " + esc(chosen ? chosen.priceString : "") + (selected === "yearly" ? " per year" : " per month") + " unless you cancel at least 24 hours before the end of the current period. Manage or cancel in your " + store + " subscription settings.";
     html += '<p class="disclaimer pay-disclose">' + disclose + "</p>";
-    if (snap.error && !snap.productsFailed) html += '<div class="note">' + esc(snap.error) + "</div>";
-    html += '<button class="btn btn-ghost btn-block" data-act="billing-restore"' + (snap.busy ? " disabled" : "") + ">Restore purchases</button>";
+    if (snap.busy) {
+      html += '<p class="pay-status" id="paywall-status" role="status">' + (snap.busy === "restore" ? "Restoring purchases…" : "Waiting for the store…") + "</p>";
+    } else if (snap.notice) {
+      html += '<p class="pay-status" id="paywall-status" role="status">' + esc(snap.notice) + "</p>";
+    }
+    if (snap.error && !snap.productsFailed) html += '<div class="note" id="paywall-error">' + esc(snap.error) + "</div>";
+    if (snap.diagnostic) html += '<p class="tiny muted pay-diag" id="paywall-diagnostic">' + esc(snap.diagnostic) + "</p>";
+    html += '<button class="btn btn-ghost btn-block" data-act="billing-restore"' + (snap.busy ? " disabled" : "") + ">" + (snap.busy === "restore" ? "Restoring…" : "Restore purchases") + "</button>";
     if (cloud && cloud.isEnabled && cloud.isEnabled()) {
       if (paywallAuth.open) {
         html += '<div class="card paywall-signin" id="paywall-signin"><h2>Sign in</h2>';
@@ -6197,11 +6205,9 @@
       billing
         .purchase(plan)
         .then(() => {
-          toast("Subscription active.");
           render();
         })
-        .catch((err) => {
-          if (!(err && err.cancelled)) toast("The purchase could not be completed. Try again, or restore purchases.");
+        .catch(() => {
           render();
         });
       return;
@@ -6212,11 +6218,9 @@
       billing
         .restore()
         .then(() => {
-          toast("Purchases restored.");
           render();
         })
-        .catch((err) => {
-          toast(err.message || "Could not restore purchases.");
+        .catch(() => {
           render();
         });
       return;
@@ -6490,7 +6494,7 @@
     if (window.PPBilling) {
       window.PPBilling.onChange(() => {
         if (paywallAuth.open) return;
-        if (window.PPBilling.shouldGate() || (window.PPBilling.gated() && tab === "profile")) render();
+        if (window.PPBilling.gated()) render();
       });
       window.PPBilling.init().then(() => {
         if (window.PPBilling.gated()) render();
