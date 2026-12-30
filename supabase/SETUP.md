@@ -4,7 +4,7 @@ The app stays fully usable offline without any of this. Fill in `js/config.js` o
 
 ## 1. Create the project
 
-1. In the Supabase dashboard, create a free project (the account is the one being set up for `hullanderink-nsfp5v@mail.grokbot.com`).
+1. In the Supabase dashboard, create a free project for Crucible Works LLC.
 2. Wait until the project is healthy.
 3. Copy **Project URL** and the **anon public** key from **Project Settings → API**. Never put the `service_role` key in the app.
 
@@ -68,11 +68,11 @@ In the **SQL Editor**, run `supabase/schema.sql`. That creates:
 
 - `public.user_state (user_id, data jsonb, updated_at)` with `user_id` pointing at `auth.users`
 - Row Level Security so a user can only `select` / `insert` / `update` / `delete` their own row (`auth.uid() = user_id`)
-- `delete_own_account()` so a signed-in user can erase their cloud row and auth user
+- `delete_own_account()` so a signed-in user can erase their cloud row, partner rows, and auth user. Progress photos are deleted first from the app through the Storage API, because Supabase blocks direct SQL deletes on `storage.objects`.
 
 Confirm in **Authentication → Policies** / the Table Editor that RLS is on.
 
-If you already ran an older `schema.sql`, run the file again. It is written so existing tables stay in place and the new partner tables, policies, and private `progress-photos` storage bucket are added.
+If you already ran an older `schema.sql`, run the file again. It is written so existing tables stay in place and the partner tables, policies, private `progress-photos` storage bucket, and the updated `delete_own_account()` function are added.
 
 Partner rows live in `partner_invites` and `partner_links`. A signed-in user can create an invite, accept someone else’s unexpired code, and read or update only a link they belong to. Food, weight, and photos are not copied into a partner snapshot unless that user turns those shares on.
 

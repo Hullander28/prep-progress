@@ -10,6 +10,7 @@
     "./js/favorites.js",
     "./js/sync.js",
     "./js/native.js",
+    "./js/billing.js",
     "./js/rest-notify.js",
     "./js/achievements.js",
     "./js/app.js",

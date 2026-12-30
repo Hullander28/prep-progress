@@ -258,6 +258,98 @@
     );
   }
 
+  function subscriptionCard() {
+    const billing = window.PPBilling;
+    if (!billing || !billing.gated()) return "";
+    const snap = billing.snapshot();
+    let html = '<div class="card" id="subscription-settings"><h2>Subscription</h2>';
+    if (snap.entitled) {
+      html += '<p class="soft" style="margin-top:0">This phone app has an active subscription' + (snap.source === "cache" ? " (checked recently; offline grace is on)" : "") + ".</p>";
+    } else {
+      html += '<p class="soft" style="margin-top:0">The phone app needs an active subscription after the free trial.</p>';
+    }
+    html += '<button class="btn btn-outline btn-block" data-act="billing-manage">Manage subscription</button>';
+    html += '<button class="btn btn-ghost btn-block" style="margin-top:8px" data-act="billing-restore">Restore purchases</button></div>';
+    return html;
+  }
+
+  function legalCard() {
+    const billing = window.PPBilling;
+    const terms = billing && billing.termsUrl ? billing.termsUrl() : "./terms.html";
+    return (
+      '<div class="card" id="legal-links"><h2>Privacy &amp; terms</h2>' +
+      '<p class="soft tiny" style="margin-top:0"><a href="./privacy.html">Privacy policy</a> · <a href="' +
+      terms +
+      '" target="_blank" rel="noopener">Terms of use</a> · <a href="./delete-account.html">Delete an account</a> · <a href="./privacy-health.html">Health data</a></p>' +
+      '<p class="tiny muted">Crucible Works LLC · <a href="mailto:info@crucibleworksgames.com">info@crucibleworksgames.com</a> · <a href="https://crucibleworksgames.com" target="_blank" rel="noopener">crucibleworksgames.com</a></p></div>'
+    );
+  }
+
+  function renderPaywall() {
+    const billing = window.PPBilling;
+    const snap = billing ? billing.snapshot() : { ready: false, checking: true, error: "", busy: "" };
+    const plans = billing ? billing.displayPlans() : null;
+    const yearly = plans && plans.yearly;
+    const monthly = plans && plans.monthly;
+    const terms = billing && billing.termsUrl ? billing.termsUrl() : "./terms.html";
+    const cloud = rootCloud();
+    const selected = (snap && snap.selectedPlan) || "yearly";
+    const chosen = selected === "monthly" ? monthly : yearly;
+    const trial = !!(chosen && chosen.trial);
+    const ios = billing && billing.isIOS && billing.isIOS();
+    let html = '<div class="paywall" id="paywall"><div class="paywall-inner">';
+    html += '<div class="boot-mark" aria-hidden="true">' + ICONS.prep + "</div>";
+    html += "<h1>Prep &amp; Progress</h1>";
+    html += '<p class="lede">Meal prep, training, and weight — on your phone.</p>';
+    if (!snap.ready || snap.checking) html += '<p class="hint">Checking your subscription…</p>';
+    if (yearly) {
+      html += '<button type="button" class="plan-card plan-year' + (selected === "yearly" ? " on" : "") + '" data-act="billing-select" data-plan="yearly" aria-pressed="' + (selected === "yearly") + '">';
+      html += '<span class="plan-card-top"><strong>Yearly</strong><span class="pill pill-compact">Best value</span></span>';
+      html += '<span class="plan-price">' + esc(yearly.priceString) + " / year</span>";
+      if (plans.save > 0) {
+        const saveLabel = yearly.fromStore && yearly.currencyCode && yearly.currencyCode !== "USD"
+          ? Math.round(plans.save) + " " + yearly.currencyCode
+          : "$" + (Math.round(plans.save * 100) / 100).toFixed(2);
+        html += '<span class="tiny">Save about ' + esc(saveLabel) + " vs paying monthly</span>";
+      }
+      if (yearly.trial) html += '<span class="tiny">7-day free trial, then ' + esc(yearly.priceString) + " per year</span>";
+      html += "</button>";
+    }
+    if (monthly) {
+      html += '<button type="button" class="plan-card' + (selected === "monthly" ? " on" : "") + '" data-act="billing-select" data-plan="monthly" aria-pressed="' + (selected === "monthly") + '">';
+      html += "<strong>Monthly</strong>";
+      html += '<span class="plan-price">' + esc(monthly.priceString) + " / month</span>";
+      if (monthly.trial) html += '<span class="tiny">7-day free trial, then ' + esc(monthly.priceString) + " per month</span>";
+      html += "</button>";
+    }
+    if (snap.productsFailed) {
+      html += '<div class="note">Store prices could not be loaded.</div>';
+      html += '<button class="btn btn-primary btn-block" data-act="billing-retry">Retry</button>';
+    } else {
+      html += '<button class="btn btn-primary btn-block pay-cta" data-act="billing-buy"' + (snap.busy ? " disabled" : "") + ">" + (trial ? "Start 7-day free trial" : "Subscribe") + "</button>";
+    }
+    const account = ios ? "Apple ID" : "Google Play account";
+    const store = ios ? "App Store" : "Google Play";
+    let disclose = "Payment is charged to your " + account + " when you confirm";
+    if (trial) disclose += ", or when the free trial ends";
+    disclose += ". The subscription renews automatically at " + esc(chosen ? chosen.priceString : "") + (selected === "yearly" ? " per year" : " per month") + " unless you cancel at least 24 hours before the end of the current period. Manage or cancel in your " + store + " subscription settings.";
+    html += '<p class="disclaimer pay-disclose">' + disclose + "</p>";
+    if (snap.error && !snap.productsFailed) html += '<div class="note">' + esc(snap.error) + "</div>";
+    html += '<button class="btn btn-ghost btn-block" data-act="billing-restore"' + (snap.busy ? " disabled" : "") + ">Restore purchases</button>";
+    html += '<div class="paywall-links">';
+    html += '<button class="btn-text" data-act="export-backup">Export my data</button>';
+    if (cloud && cloud.isSignedIn && cloud.isSignedIn()) {
+      html += '<button class="btn-text" data-act="sign-out">Sign out</button>';
+      html += '<button class="btn-text" data-act="delete-account">Delete cloud account</button>';
+    } else {
+      html += '<a class="btn-text" href="./delete-account.html">How to delete an account</a>';
+    }
+    html += "</div>";
+    html += '<p class="tiny muted"><a href="./privacy.html">Privacy policy</a> · <a href="' + terms + '" target="_blank" rel="noopener">Terms of use</a></p>';
+    html += "</div></div>";
+    return html;
+  }
+
   function accountCard() {
     const cloud = window.PPCloud;
     if (!cloud || !cloud.isEnabled()) return "";
@@ -1053,6 +1145,11 @@
     applyTheme();
     document.documentElement.classList.toggle("gym-resting", !!(state.gym && state.gym.rest));
     const root = document.getElementById("app");
+    if (window.PPBilling && window.PPBilling.shouldGate()) {
+      root.innerHTML = renderPaywall();
+      bindMain();
+      return;
+    }
     if (!state.profile) {
       root.innerHTML = renderOnboarding();
       bindOnboarding();
@@ -3207,7 +3304,7 @@
       html += field("Fat (g)", "p-fat", p.manualMacros ? p.fatG : t.fatG, "number");
       html += "</div>";
       if (t.floored) html += '<div class="note">Calories were raised to a sensible floor (' + t.floor + " kcal) so the weekly pace may be a little slower than requested.</div>";
-      html += '<p class="disclaimer" style="margin-top:12px">These numbers are an estimate based on the Mifflin-St Jeor equation, not medical advice. If you have a health condition, are pregnant, or have a history of disordered eating, please talk with a clinician before changing how you eat.</p>';
+      html += '<p class="disclaimer" style="margin-top:12px">These numbers are an estimate based on the Mifflin-St Jeor equation, not medical advice. If you have a health condition, are pregnant, or have a history of disordered eating, please talk with a clinician before changing how you eat. Sources: <a href="https://pubmed.ncbi.nlm.nih.gov/2305711/" target="_blank" rel="noopener">Mifflin et al., Am J Clin Nutr. 1990</a>; food values from <a href="https://fdc.nal.usda.gov/" target="_blank" rel="noopener">USDA FoodData Central</a>.</p>';
       html += '<button class="btn btn-ghost btn-block" data-act="save-targets">Save target edits</button></div>';
     }
 
@@ -3248,13 +3345,16 @@
     }
 
     html += accountCard();
+    html += subscriptionCard();
+    html += legalCard();
 
     html += '<div class="card"><h2>Backup</h2><p class="hint" style="margin-top:0">Your journal, meals, weight, gym log, recipes, and profile travel together. A signed-in account is optional — JSON export still works offline.</p><div class="btn-row">';
     html += '<button class="btn btn-outline" data-act="export-backup">Export JSON</button>';
     html += '<button class="btn btn-outline" data-act="export-journal-csv">Journal CSV</button></div>';
     html += '<label class="btn btn-ghost btn-block" style="margin-top:10px">Import backup JSON<input type="file" id="import-backup" accept="application/json,.json" hidden></label></div>';
     html += '<div class="card" id="food-credits"><h2>Food data &amp; credits</h2><p class="soft tiny" style="margin-top:0">Built-in foods come from USDA FoodData Central (public domain / CC0): SR Legacy, Foundation Foods, Survey Foods (FNDDS) for many restaurant and fast-food items, and a curated set of US Branded Foods for grocery products. Values are stored per 100 g; restaurant and grocery items also include a published serving size when USDA provided one.</p>';
-    html += '<p class="soft tiny">Online search and barcode lookup use <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a>, a collaborative database under the Open Database License (ODbL). Those results are cached only on this phone. Nutrition is an estimate, not medical advice, and restaurant menus change.</p></div>';
+    html += '<p class="soft tiny">Online search and barcode lookup use <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a>, a collaborative database under the Open Database License (ODbL). Those results are cached only on this phone. Nutrition is an estimate, not medical advice, and restaurant menus change.</p>';
+    html += '<p class="soft tiny">Calorie targets use the Mifflin-St Jeor equation (<a href="https://pubmed.ncbi.nlm.nih.gov/2305711/" target="_blank" rel="noopener">Mifflin MD, St Jeor ST, et al. Am J Clin Nutr. 1990;51:241-247</a>) and published activity multipliers. Built-in food macros come from USDA FoodData Central. These figures are estimates for general wellness, not diagnosis or treatment.</p></div>';
     html += '<button class="btn btn-danger btn-block" data-act="reset-data">Erase all my data…</button>';
     return html;
   }
@@ -3331,7 +3431,7 @@
         if (t.floored) body += '<div class="note">We kept calories at a sensible floor (' + t.floor + " kcal). The weekly pace may be slower, and that’s okay.</div>";
         body += "</div>";
         body += renderPaceEditor("o", d, true);
-        body += '<p class="disclaimer">This is an estimate, not medical advice. It uses the Mifflin-St Jeor equation and a cautious pace. Talk with a clinician if you have a health condition, are pregnant, or have a history of disordered eating.</p>';
+        body += '<p class="disclaimer">This is an estimate, not medical advice. It uses the Mifflin-St Jeor equation and a cautious pace. Talk with a clinician if you have a health condition, are pregnant, or have a history of disordered eating. Source: <a href="https://pubmed.ncbi.nlm.nih.gov/2305711/" target="_blank" rel="noopener">Mifflin et al., Am J Clin Nutr. 1990</a>.</p>';
       }
       body += '<div class="btn-row" style="margin-top:20px"><button class="btn btn-ghost" data-onb="back">Back</button><button class="btn btn-primary" data-onb="finish">Let’s go</button></div>';
     }
@@ -6054,6 +6154,56 @@
       }
       return;
     }
+    if (act === "billing-select") {
+      const billing = window.PPBilling;
+      if (!billing) return;
+      billing.selectPlan(el.getAttribute("data-plan"));
+      render();
+      return;
+    }
+    if (act === "billing-retry") {
+      const billing = window.PPBilling;
+      if (!billing) return;
+      billing.loadProducts().then(() => render()).catch(() => render());
+      return;
+    }
+    if (act === "billing-buy") {
+      const billing = window.PPBilling;
+      if (!billing) return;
+      const plan = (billing.snapshot() && billing.snapshot().selectedPlan) || "yearly";
+      billing
+        .purchase(plan)
+        .then(() => {
+          toast("Subscription active.");
+          render();
+        })
+        .catch((err) => {
+          if (!(err && err.cancelled)) toast("The purchase could not be completed. Try again, or restore purchases.");
+          render();
+        });
+      return;
+    }
+    if (act === "billing-restore") {
+      const billing = window.PPBilling;
+      if (!billing) return;
+      billing
+        .restore()
+        .then(() => {
+          toast("Purchases restored.");
+          render();
+        })
+        .catch((err) => {
+          toast(err.message || "Could not restore purchases.");
+          render();
+        });
+      return;
+    }
+    if (act === "billing-manage") {
+      const billing = window.PPBilling;
+      if (!billing) return;
+      billing.manage().catch((err) => toast(err.message || "Could not open subscription settings."));
+      return;
+    }
     if (act === "export-backup") {
       downloadFile("prep-progress-backup.json", backupJSON(), "application/json");
       toast("Backup ready.");
@@ -6269,6 +6419,16 @@
       state.plan = buildPlan(C.localISODate(), t && t.weightLb);
       saveState();
     }
+    if (window.PPBilling) {
+      window.PPBilling.onChange(() => {
+        if (window.PPBilling.shouldGate() || (window.PPBilling.gated() && tab === "profile")) render();
+      });
+      window.PPBilling.init().then(() => {
+        if (window.PPBilling.gated()) render();
+      }).catch(() => {
+        if (window.PPBilling.gated()) render();
+      });
+    }
     render();
     const foodsReadySoon = loadFoods().then(() => render());
     const recipesLater = new Promise((resolve) => {
@@ -6283,6 +6443,9 @@
     window.addEventListener("pagehide", writeStateNow);
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "hidden") writeStateNow();
+      if (document.visibilityState === "visible" && window.PPBilling && window.PPBilling.gated()) {
+        window.PPBilling.refreshEntitlement({ silent: true }).then(() => render()).catch(() => {});
+      }
     });
     if ("serviceWorker" in navigator && location.protocol !== "file:") {
       const hadController = !!navigator.serviceWorker.controller;

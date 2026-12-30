@@ -75,6 +75,8 @@ begin
   if uid is null then
     raise exception 'Not authenticated';
   end if;
+  delete from public.partner_links where user_a = uid or user_b = uid;
+  delete from public.partner_invites where from_user = uid;
   delete from public.user_state where user_id = uid;
   delete from auth.users where id = uid;
 end;

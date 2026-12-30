@@ -7,8 +7,6 @@
     { id: "weight", label: "Weigh-ins", native: "weight", supported: true },
     { id: "steps", label: "Steps", native: "steps", supported: true },
     { id: "heart", label: "Heart rate", native: "heartRate", supported: true },
-    { id: "sleep", label: "Sleep", native: "", supported: false, unavailable: "Sleep sync is unavailable on this device. Log sleep in Daily habits." },
-    { id: "workouts", label: "Workouts", native: "", supported: false, unavailable: "Workout sync is unavailable on this device. Gym sessions stay in Prep & Progress." },
   ];
 
   function nativeReadTypes(settings) {

@@ -1,5 +1,5 @@
 /* Prep & Progress service worker — cache the shell first; data and feature scripts fill in on use. */
-const VERSION = "pp-v23-2026-12-29-coach-tab";
+const VERSION = "pp-v24-2026-12-30-store";
 const SHELL = [
   "./",
   "./index.html",
@@ -13,6 +13,7 @@ const SHELL = [
   "./js/favorites.js",
   "./js/sync.js",
   "./js/native.js",
+  "./js/billing.js",
   "./js/rest-notify.js",
   "./js/achievements.js",
   "./js/app.js",
@@ -23,6 +24,10 @@ const SHELL = [
   "./icons/icon-maskable-512.png",
   "./icons/apple-touch-icon.png",
   "./icons/favicon.png",
+  "./privacy.html",
+  "./terms.html",
+  "./delete-account.html",
+  "./privacy-health.html",
 ];
 
 const FEATURES = [

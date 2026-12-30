@@ -36,9 +36,9 @@
       const g = gym();
       const health = root.PPHealth.migrateHealth(g.health);
       const avail = root.PPHealth.availability();
-      let html = host.topbar("Health sync", "Weigh-ins, steps, and heart rate from the phone app.");
+      let html = host.topbar("Health sync", "Steps, heart rate, and weight from the phone app.");
       html += '<div class="card"><p class="soft">' + esc(avail.message || "Phone health data can fill the Weight tab and the coach’s readiness.") + "</p>";
-      if (!avail.ok) html += '<p class="hint">Manual weigh-ins, sleep, and workouts stay available on this device.</p>';
+      if (!avail.ok) html += '<p class="hint">Manual weigh-ins stay available on this device.</p>';
       else html += '<button class="btn btn-primary btn-block" data-act="health-sync">Sync now</button>';
       html += "</div><div class=\"card\"><h2>Data types</h2>";
       root.PPHealth.TYPES.forEach((t) => {
@@ -48,7 +48,6 @@
         }
         html += '<label class="habit"><input type="checkbox" data-act="health-toggle" data-k="' + t.id + '"' + (health.settings[t.id] ? " checked" : "") + "> " + esc(t.label) + "</label>";
       });
-      html += '<p class="hint health-unavailable"><strong>Write workouts back</strong> — unavailable on this device. Finished sessions stay in the Gym log.</p>';
       html += "</div>";
       if (health.lastSyncAt) html += '<p class="tiny muted">Last sync ' + esc(health.lastSyncAt) + "</p>";
       return html;

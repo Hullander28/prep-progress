@@ -116,6 +116,46 @@
     return { uploaded: true, path: path };
   }
 
+  async function deleteCloudPhotos() {
+    const cfg = root.PPConfig || {};
+    const cloud = root.PPCloud;
+    if (!cloud || !cloud.isSignedIn || !cloud.isSignedIn()) return { deleted: 0 };
+    const user = cloud.getUser && cloud.getUser();
+    const sess = cloud.getSession && cloud.getSession();
+    if (!user || !sess) return { deleted: 0 };
+    const base = String(cfg.SUPABASE_URL || "").replace(/\/$/, "");
+    const headers = {
+      apikey: cfg.SUPABASE_ANON_KEY,
+      Authorization: "Bearer " + sess.access_token,
+      "Content-Type": "application/json",
+    };
+    const prefixes = [];
+    let offset = 0;
+    for (;;) {
+      const listed = await fetch(base + "/storage/v1/object/list/progress-photos", {
+        method: "POST",
+        headers: headers,
+        body: JSON.stringify({ prefix: user.id, limit: 1000, offset: offset }),
+      });
+      if (!listed.ok) throw new Error("Could not list cloud progress photos.");
+      const rows = await listed.json();
+      const batch = Array.isArray(rows) ? rows : [];
+      batch.forEach((row) => {
+        if (row && row.name) prefixes.push(user.id + "/" + row.name);
+      });
+      if (batch.length < 1000) break;
+      offset += batch.length;
+    }
+    if (!prefixes.length) return { deleted: 0 };
+    const removed = await fetch(base + "/storage/v1/object/progress-photos", {
+      method: "DELETE",
+      headers: headers,
+      body: JSON.stringify({ prefixes: prefixes }),
+    });
+    if (!removed.ok) throw new Error("Could not delete cloud progress photos. The account was not deleted.");
+    return { deleted: prefixes.length };
+  }
+
   function comparePair(list, aId, bId) {
     const rows = migrateMeta(list);
     return {
@@ -135,6 +175,7 @@
     downscaleDataUrl: downscaleDataUrl,
     comparePair: comparePair,
     uploadPhoto: uploadPhoto,
+    deleteCloudPhotos: deleteCloudPhotos,
   };
 
   if (typeof module !== "undefined" && module.exports) module.exports = api;
