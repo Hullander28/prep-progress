@@ -1,0 +1,38 @@
+--- a/shared/scripts/configure_prepprogress_ios.py	2026-12-30 22:08:17.690374184 +0000
++++ b/shared/scripts/configure_prepprogress_ios.py	2026-12-30 22:08:17.694374215 +0000
+@@ -75,6 +75,35 @@
+         f.write(plug_src)
+     print("PATCHED_IOS_PLUGIN_SWIFT: wired dictionaryWithIntroOffer() into getProducts and getProduct")
+ 
++# StoreKit 2 UIKit apps should present the purchase sheet in a scene.
++# purchase(confirmIn:options:) is iOS 17+; the plugin deployment target is iOS 15.
++with open(plugin_swift_path, "r", encoding="utf-8") as f:
++    plug_src = f.read()
++if "purchase(confirmIn:" not in plug_src:
++    if "import UIKit\n" not in plug_src:
++        assert "import StoreKit\n" in plug_src, "Could not find StoreKit import in NativePurchasesPlugin.swift"
++        plug_src = plug_src.replace("import StoreKit\n", "import StoreKit\nimport UIKit\n", 1)
++    old_purchase = "let result = try await product.purchase(options: purchaseOptions)"
++    new_purchase = """let result: Product.PurchaseResult
++                if #available(iOS 17.0, *) {
++                    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
++                    let scene = scenes.first(where: { $0.activationState == .foregroundActive })
++                        ?? scenes.first(where: { $0.activationState == .foregroundInactive })
++                        ?? scenes.first
++                    if let scene = scene {
++                        result = try await product.purchase(confirmIn: scene, options: purchaseOptions)
++                    } else {
++                        result = try await product.purchase(options: purchaseOptions)
++                    }
++                } else {
++                    result = try await product.purchase(options: purchaseOptions)
++                }"""
++    assert old_purchase in plug_src, "Could not find purchase(options:) anchor in NativePurchasesPlugin.swift"
++    plug_src = plug_src.replace(old_purchase, new_purchase, 1)
++    with open(plugin_swift_path, "w", encoding="utf-8") as f:
++        f.write(plug_src)
++    print("PATCHED_IOS_PLUGIN_SWIFT: purchase confirms in the active UIWindowScene on iOS 17+")
++
+ podfile_path = os.path.join(ios_root_dir, "Podfile")
+ podfile = open(podfile_path).read()
+ podfile = podfile.replace("platform :ios, '14.0'", "platform :ios, '15.0'").replace("platform :ios, '13.0'", "platform :ios, '15.0'")

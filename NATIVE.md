@@ -82,7 +82,32 @@ if (selectedOfferDetails == null) {
 
 Play only returns offers the current account is eligible for, so a free phase on a returned offer means that user can start the trial. After the patch, confirm a license tester sees the free trial on the Play purchase sheet.
 
-`purchaseProduct` resolves with a `Transaction`. On iOS that object includes `productIdentifier`, `expirationDate`, and `isActive`. On Android it includes `productIdentifier` (the subscription id) and `purchaseState` `"1"` when Play reports `PURCHASED`. The plugin auto-acknowledges when `autoAcknowledgePurchases` is left at its default `true`. A cancelled sheet rejects with `User cancelled` on iOS and `Purchase is not purchased` on Android; the app treats both as a cancel and shows no error.
+`purchaseProduct` resolves with a `Transaction`. On iOS that object includes `productIdentifier`, `expirationDate`, and `isActive`. On Android it includes `productIdentifier` (the subscription id) and `purchaseState` `"1"` when Play reports `PURCHASED`. The plugin auto-acknowledges when `autoAcknowledgePurchases` is left at its default `true`. A cancelled sheet rejects with `User cancelled` on iOS. On Android, `@capgo/native-purchases@7.19.3` rejects both a user cancel and many other Play failures with `Purchase is not purchased`, so the app shows that store-closed note and the diagnostic line instead of treating it as a cancel.
+
+### iOS StoreKit purchase sheet (required wrapper patch)
+
+`@capgo/native-purchases@7.19.3` starts the purchase with `product.purchase(options:)`. Apple’s current StoreKit docs say UIKit apps should use `purchase(confirmIn:options:)`. This wrapper adopted the `UIScene` lifecycle, and a scene-less purchase can fail to find a UI anchor: the sheet never appears and the call may hang or throw. The plugin deployment target is iOS 15, and `purchase(confirmIn:scene:options:)` is available from iOS 17, so the patch must be availability-gated.
+
+Apply `native-patches/crucible-ios-purchase-confirm-in-scene.patch` in the `crucible-ios` repo, or copy the purchase change into `shared/scripts/configure_prepprogress_ios.py` so the next iOS build rewrites `NativePurchasesPlugin.swift` after `npm install`. The patched call is:
+
+```swift
+let result: Product.PurchaseResult
+if #available(iOS 17.0, *) {
+    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    let scene = scenes.first(where: { $0.activationState == .foregroundActive })
+        ?? scenes.first(where: { $0.activationState == .foregroundInactive })
+        ?? scenes.first
+    if let scene = scene {
+        result = try await product.purchase(confirmIn: scene, options: purchaseOptions)
+    } else {
+        result = try await product.purchase(options: purchaseOptions)
+    }
+} else {
+    result = try await product.purchase(options: purchaseOptions)
+}
+```
+
+Keep the existing introductory-offer patch. Rebuild and upload a new TestFlight build after applying this; a web deploy alone cannot change the native StoreKit call.
 
 The paywall shows `product.priceString` from the store. If the store is unreachable, or Android returns only a free-trial pricing phase (`price` 0), the UI falls back to `$10.00` and `$75.00`.
 

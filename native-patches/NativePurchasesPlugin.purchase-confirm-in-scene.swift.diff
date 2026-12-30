@@ -1,0 +1,32 @@
+--- a/ios/Sources/NativePurchasesPlugin/NativePurchasesPlugin.swift	2026-12-30 22:08:17.686374152 +0000
++++ b/ios/Sources/NativePurchasesPlugin/NativePurchasesPlugin.swift	2026-12-30 22:08:17.686374152 +0000
+@@ -1,6 +1,7 @@
+ import Foundation
+ import Capacitor
+ import StoreKit
++import UIKit
+ 
+ @objc(NativePurchasesPlugin)
+ public class NativePurchasesPlugin: CAPPlugin, CAPBridgedPlugin {
+@@ -119,7 +120,20 @@
+                     purchaseOptions.insert(.appAccountToken(uuid))
+                 }
+ 
+-                let result = try await product.purchase(options: purchaseOptions)
++                let result: Product.PurchaseResult
++                if #available(iOS 17.0, *) {
++                    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
++                    let scene = scenes.first(where: { $0.activationState == .foregroundActive })
++                        ?? scenes.first(where: { $0.activationState == .foregroundInactive })
++                        ?? scenes.first
++                    if let scene = scene {
++                        result = try await product.purchase(confirmIn: scene, options: purchaseOptions)
++                    } else {
++                        result = try await product.purchase(options: purchaseOptions)
++                    }
++                } else {
++                    result = try await product.purchase(options: purchaseOptions)
++                }
+                 print("purchaseProduct result \(result)")
+                 await self.handlePurchaseResult(result, call: call, autoFinish: autoAcknowledge)
+             } catch {
