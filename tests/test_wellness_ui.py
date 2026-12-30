@@ -73,9 +73,11 @@ def main():
 
             page.evaluate("() => window.PPApp.setTab('health')")
             page.wait_for_selector("text=available in the phone app")
-            page.wait_for_selector("text=Sleep")
-            page.wait_for_selector("text=unavailable on this device")
+            page.wait_for_selector("text=Heart rate")
+            page.wait_for_selector("[data-act='health-toggle'][data-k='steps']")
             assert page.locator("[data-act='health-toggle'][data-k='sleep']").count() == 0
+            assert page.locator("[data-act='health-toggle'][data-k='workouts']").count() == 0
+            assert page.locator("text=unavailable on this device").count() == 0
 
             page.evaluate("() => window.PPApp.setTab('meals')")
             page.wait_for_selector("[data-act='meal-generate']")

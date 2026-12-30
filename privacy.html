@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prep &amp; Progress privacy policy</title>
+  <style>
+    body { font-family: ui-rounded, "Segoe UI", system-ui, sans-serif; max-width: 42rem; margin: 0 auto; padding: 24px 18px 48px; line-height: 1.5; color: #1c1917; background: #faf7f4; }
+    h1, h2 { letter-spacing: -0.02em; }
+    a { color: #9a3412; }
+    .muted { color: #57534e; font-size: 0.95rem; }
+  </style>
+</head>
+<body>
+  <h1>Privacy policy</h1>
+  <p class="muted">Crucible Works LLC · Prep &amp; Progress · Last updated December 30, 2026</p>
+  <p>This policy describes how the Prep &amp; Progress website, progressive web app, and phone apps handle information. Contact: <a href="mailto:info@crucibleworksgames.com">info@crucibleworksgames.com</a> · <a href="https://crucibleworksgames.com">https://crucibleworksgames.com</a>.</p>
+
+  <h2>Who we are</h2>
+  <p>Prep &amp; Progress is published by Crucible Works LLC. The public web app is hosted at <a href="https://hullander28.github.io/prep-progress/">https://hullander28.github.io/prep-progress/</a>. The iOS and Android apps use the same web app inside a native wrapper (bundle/package <code>com.crucibleworks.prepprogress</code>).</p>
+
+  <h2>What stays on your device</h2>
+  <p>The app is built to work without an account. Your profile, food journal, recipes, custom foods, weigh-ins, gym log, coach settings, habits, meal plans, awards, and settings are stored in this browser or app on the device (local storage and, for progress photos, on-device IndexedDB). A Google AI Studio key, if you add one, is stored only on the device and is not included in backups or cloud sync.</p>
+
+  <h2>Optional account and cloud backup</h2>
+  <p>Sign-in is optional. If you sign in with email, the app uses Supabase (hosted Postgres, Auth, and Storage) to store a backup of your app state for that account. The signed-in user can read and write only their own backup row. Cloud backup does not include the built-in USDA food database.</p>
+  <p>Progress photos stay on the device unless you turn on cloud upload. Uploaded photos go to a private Supabase Storage bucket under your user id. They are not public.</p>
+  <p>Training partners are optional and require sign-in. You choose what a partner can see. Food, weight, and photo sharing stay off unless you enable them. Partner snapshots can include the items you turned on.</p>
+
+  <h2>Account deletion</h2>
+  <p>You can delete a cloud account in the app from You, or from the subscription screen in the phone apps. Deletion removes the auth user, the cloud backup row, partner invites and links for that user, and progress photos stored for that user. Data on the device is kept unless you also choose to erase it. You can also request deletion by email or by following <a href="./delete-account.html">the account deletion page</a>.</p>
+
+  <h2>Purchases</h2>
+  <p>The website and installed web app are not gated by a subscription. The iOS and Android apps require an auto-renewing subscription after any free trial. Apple or Google processes payment. Crucible Works LLC does not receive your full card number. The phone app asks the store whether this device has an active subscription and may keep that result on the device for a short offline grace period.</p>
+
+  <h2>Health data</h2>
+  <p>On the phone apps, if you allow Health sync, the app reads steps, heart rate, and weight from Apple Health or Health Connect. Health samples stay on the device unless you later include them in a cloud backup of your app state. See also <a href="./privacy-health.html">the health data note</a>.</p>
+
+  <h2>Camera, photos, microphone, and speech</h2>
+  <p>Barcode scanning and photo logging use the camera or a photo you pick. Meal, label, and workout photos are analyzed only if you saved your own Google Gemini API key; the image is sent from the device to Google for that request. Voice logging uses on-device or browser speech recognition when available. The phone apps may use the device microphone and speech recognition for that feature. We do not operate a separate voice or photo server.</p>
+
+  <h2>Food lookup and optional AI</h2>
+  <p>Online food search and barcode lookup send the search text or barcode to Open Food Facts. Results may be cached on the device. Built-in foods come from USDA FoodData Central and stay on the device.</p>
+  <p>Meal ideas, photo estimates, optional voice cleanup, and an optional coach note can call Google Gemini only when you have saved your own Google AI Studio key. Those requests go from your device to Google. Crucible Works LLC does not receive the key or the Gemini response on our servers.</p>
+
+  <h2>Notifications</h2>
+  <p>Rest-timer and habit reminders are local notifications on the device. They are not sent through our servers.</p>
+
+  <h2>What we do not do</h2>
+  <p>We do not sell personal information. We do not run third-party advertising or analytics SDKs in this app. We do not use Grok, Cursor, or a Crucible Works backend to process your journal.</p>
+
+  <h2>Children</h2>
+  <p>Prep &amp; Progress is not directed at children under 13, and we do not knowingly collect personal information from children under 13.</p>
+
+  <h2>Your choices</h2>
+  <p>You can use the app without an account, export a JSON backup or journal CSV, sign out, turn health types off, remove a Gemini key, and delete a cloud account. Store subscription management is handled by Apple or Google.</p>
+
+  <h2>Changes and contact</h2>
+  <p>We may update this policy when the app’s data practices change. Questions: <a href="mailto:info@crucibleworksgames.com">info@crucibleworksgames.com</a> or <a href="https://crucibleworksgames.com">https://crucibleworksgames.com</a>.</p>
+  <p><a href="./terms.html">Terms of use</a> · <a href="./delete-account.html">Delete an account</a> · <a href="./index.html">Open the app</a></p>
+</body>
+</html>

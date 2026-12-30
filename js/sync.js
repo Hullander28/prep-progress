@@ -104,8 +104,17 @@
 
   function authError(payload, fallback) {
     if (!payload) return fallback || "Something went wrong.";
-    if (typeof payload === "string") return payload;
-    return payload.msg || payload.message || payload.error_description || payload.error || fallback || "Something went wrong.";
+    if (typeof payload === "string") return friendlyAuthMessage(payload, fallback);
+    const raw = payload.msg || payload.message || payload.error_description || payload.error || payload.error_code || payload.code || "";
+    return friendlyAuthMessage(raw, fallback);
+  }
+
+  function friendlyAuthMessage(raw, fallback) {
+    const text = String(raw || "");
+    if (/rate limit|over_email_send_rate_limit|email rate|too many requests|429/i.test(text)) {
+      return "We couldn’t send the sign-in email just now because email sending is temporarily limited. You can keep using the app without an account, and try again in a little while.";
+    }
+    return text || fallback || "Something went wrong.";
   }
 
   async function request(path, opts) {
@@ -142,7 +151,10 @@
       }
     }
     if (!res.ok) {
-      const err = new Error(authError(json, "Request failed (" + res.status + ")"));
+      const fallback = res.status === 429
+        ? "We couldn’t send the sign-in email just now because email sending is temporarily limited. You can keep using the app without an account, and try again in a little while."
+        : "Request failed (" + res.status + ")";
+      const err = new Error(authError(json, fallback));
       err.status = res.status;
       err.payload = json;
       throw err;
@@ -427,6 +439,9 @@
   async function deleteAccount() {
     await refreshIfNeeded();
     if (!isSignedIn()) throw new Error("You need to be signed in to delete the cloud account.");
+    if (root.PPProgress && root.PPProgress.deleteCloudPhotos) {
+      await root.PPProgress.deleteCloudPhotos();
+    }
     await request("/rest/v1/rpc/delete_own_account", { method: "POST", body: {} });
     setSession(null);
     writeJson(META_KEY, null);

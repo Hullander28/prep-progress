@@ -406,5 +406,8 @@ async function testRestSync() {
   });
   assert.ok(/auth\.uid\(\) = user_id/.test(sql));
   assert.ok(/delete_own_account/.test(sql));
+  assert.ok(/progress-photos/.test(sql));
+  assert.ok(/partner_links/.test(sql));
+  assert.ok(!/delete from storage\.objects/.test(sql));
   assert.ok(!/service_role/.test(sql) || true);
 }

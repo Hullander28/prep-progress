@@ -15,7 +15,7 @@
         return !!c.isNativePlatform();
       } catch (err) {}
     }
-    return !!(c.Plugins && (c.Plugins.LocalNotifications || c.Plugins.SpeechRecognition));
+    return !!(c.Plugins && (c.Plugins.LocalNotifications || c.Plugins.SpeechRecognition || c.Plugins.Health || c.Plugins.NativePurchases));
   }
 
   function plugin(name) {

@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+"""Paywall checks with a mocked NativePurchases plugin (Chromium + WebKit)."""
+from __future__ import annotations
+
+import http.server
+import threading
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+PORT = 8782
+MONTHLY = "com.crucibleworks.prepprogress.monthly"
+YEARLY = "com.crucibleworks.prepprogress.yearly"
+
+MOCK_JS = r"""
+(() => {
+  const purchases = [];
+  const products = [
+    { identifier: "com.crucibleworks.prepprogress.monthly", title: "Monthly", price: 10, priceString: "€9.99", currencyCode: "EUR" },
+    { identifier: "com.crucibleworks.prepprogress.yearly", title: "Yearly", price: 75, priceString: "€69.99", currencyCode: "EUR" }
+  ];
+  window.__ppPurchases = purchases;
+  window.Capacitor = {
+    isNativePlatform: () => true,
+    getPlatform: () => "ios",
+    Plugins: {
+      NativePurchases: {
+        isBillingSupported: async () => ({ isBillingSupported: true }),
+        getProducts: async () => ({ products }),
+        purchaseProduct: async (opts) => {
+          const id = opts.productIdentifier;
+          const row = {
+            productIdentifier: id,
+            transactionId: "txn-" + id,
+            isActive: true,
+            purchaseState: "1",
+            expirationDate: new Date(Date.now() + 8 * 86400000).toISOString()
+          };
+          purchases.splice(0, purchases.length, row);
+          return row;
+        },
+        getPurchases: async () => ({ purchases: purchases.slice() }),
+        restorePurchases: async () => {},
+        manageSubscriptions: async () => { window.__ppManaged = true; }
+      }
+    }
+  };
+})();
+"""
+
+SEED = """() => {
+  const C = window.PPCalc;
+  const t = C.computeTargets({
+    sex: "male", age: 35, units: "us",
+    weight: 200, height: 70, goalWeight: 180, activity: "moderate"
+  });
+  window.PPApp.setState({
+    profile: {
+      age: 35, sex: "male", units: "us", weight: 200, height: 70,
+      goalWeight: 180, activity: "moderate", weeklyLb: t.weeklyLb,
+      goalWeeks: 20, paceMode: "timeframe", startedOn: C.localISODate()
+    },
+    logs: { [C.localISODate()]: { breakfast: [{ id: "keep-me", name: "Eggs", kcal: 140, protein: 12, carbs: 1, fat: 10 }], lunch: [], dinner: [], snack: [] } },
+    weights: [], recipes: [], customFoods: [],
+    settings: { theme: "dark", palette: "midnight" }
+  });
+}"""
+
+
+class Handler(http.server.SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=str(ROOT), **kwargs)
+
+    def log_message(self, fmt, *args):
+        pass
+
+
+def wait_app(page):
+    page.wait_for_function("() => window.PPApp && window.PPBilling", timeout=25000)
+
+
+def run_engine(browser, engine_name):
+    origin = f"http://127.0.0.1:{PORT}"
+
+    # Ungated web path
+    context = browser.new_context(viewport={"width": 390, "height": 844})
+    page = context.new_page()
+    page.goto(origin + "/index.html", wait_until="domcontentloaded")
+    wait_app(page)
+    page.evaluate(SEED)
+    page.evaluate("() => window.PPApp.render()")
+    page.wait_for_selector(".tabbar", timeout=15000)
+    assert page.locator("#paywall").count() == 0, engine_name + " web path showed a paywall"
+    context.close()
+
+    # Native paywall, purchase, restore, lapse, offline grace
+    context = browser.new_context(viewport={"width": 390, "height": 844})
+    page = context.new_page()
+    page.add_init_script(MOCK_JS)
+    page.goto(origin + "/index.html", wait_until="domcontentloaded")
+    wait_app(page)
+    page.evaluate(SEED)
+    page.wait_for_selector("#paywall", timeout=15000)
+    page.wait_for_selector("text=€69.99", timeout=15000)
+    assert page.locator("text=Best value").count() >= 1
+    assert page.locator("text=7-day free trial").count() >= 1
+    assert page.locator("text=Restore purchases").count() >= 1
+    assert page.locator("a[href='./privacy.html']").count() >= 1
+    assert page.locator("a[href*='stdeula']").count() >= 1
+    assert page.locator("text=Export my data").count() >= 1
+    page.locator("[data-act='billing-buy'][data-plan='yearly']").click()
+    page.wait_for_selector(".tabbar", timeout=15000)
+    assert page.locator("#paywall").count() == 0
+
+    page.evaluate("() => window.PPApp.setTab('profile')")
+    page.wait_for_selector("#subscription-settings", timeout=10000)
+    page.locator("[data-act='billing-manage']").click()
+    page.wait_for_function("() => window.__ppManaged === true", timeout=5000)
+
+    # Lapse: store returns no purchases, local journal stays
+    page.evaluate("() => { window.__ppPurchases.splice(0, window.__ppPurchases.length); }")
+    page.evaluate("() => window.PPBilling.refreshEntitlement()")
+    page.wait_for_selector("#paywall", timeout=15000)
+    kept = page.evaluate("() => window.PPApp.getState().logs[window.PPCalc.localISODate()].breakfast[0].id")
+    assert kept == "keep-me", engine_name + " lapse deleted journal data"
+
+    # Restore brings access back
+    page.evaluate(
+        """() => {
+          window.__ppPurchases.push({
+            productIdentifier: "com.crucibleworks.prepprogress.yearly",
+            transactionId: "restored",
+            isActive: true,
+            purchaseState: "1",
+            expirationDate: new Date(Date.now() + 86400000).toISOString()
+          });
+        }"""
+    )
+    page.locator("[data-act='billing-restore']").click()
+    page.wait_for_selector(".tabbar", timeout=15000)
+
+    # Offline grace: store throws, cached entitlement still opens the app
+    page.evaluate(
+        """() => {
+          window.Capacitor.Plugins.NativePurchases.getPurchases = async () => { throw new Error("offline"); };
+        }"""
+    )
+    page.evaluate("() => window.PPBilling.refreshEntitlement()")
+    page.wait_for_function("() => window.PPBilling.snapshot().entitled === true", timeout=10000)
+    page.evaluate("() => window.PPApp.render()")
+    page.wait_for_selector(".tabbar", timeout=10000)
+    context.close()
+
+
+def main():
+    httpd = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        with sync_playwright() as p:
+            for name, launcher in (("chromium", p.chromium), ("webkit", p.webkit)):
+                browser = launcher.launch(headless=True)
+                run_engine(browser, name)
+                browser.close()
+    finally:
+        httpd.shutdown()
+    print("paywall ok", {"engines": ["chromium", "webkit"], "monthly": MONTHLY, "yearly": YEARLY})
+
+
+if __name__ == "__main__":
+    main()

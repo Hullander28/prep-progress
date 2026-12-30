@@ -28,7 +28,7 @@ Then open `http://<your-computer-ip>:8080` on the phone (same Wi‑Fi). In Chrom
 - **Gym** — start or resume the session, then open plans, suggested workouts, library, history, and BJJ. Goal-based weekly plans, live set logging with warm-up ramps, supersets, and previous-session prefill, rest timer, screen wake lock, weekly muscle volume, post-workout summary, strength trend charts, plate calculator, exercise library and swaps, PRs / estimated 1RM, strength goals, optional tape measurements, and cardio stay available. A Coach card points to the Coach tab. Body-weight numbers come from the Weight tab. An optional training-day macro bump can raise Today’s targets.
 - **Voice & photo** — mic and photo buttons on Today and Journal. Voice uses on-device speech when the browser (or the native wrapper) can hear you, then a local parser with an editable confirm step. Photos of meals, nutrition labels, or whiteboards use your Gemini key and are marked as estimates.
 - **BJJ** — multi-week strength blocks that schedule around your mat days, partner drills with separate loads, and mat-session logging that counts toward weekly training load.
-- **Health, meals, photos, partners, and habits** — phone-app Health sync for weigh-ins, steps, and heart rate (sleep and workout sync are unavailable on the current plugin), 1–7 day meal plans, private progress photos, opt-in training partners, and water/sleep/supplement reminders.
+- **Health, meals, photos, partners, and habits** — phone-app Health sync for weigh-ins, steps, and heart rate, 1–7 day meal plans, private progress photos, opt-in training partners, and water/sleep/supplement reminders.
 - **Coach** — its own tab. Pick gym days, BJJ mat days, and rest days, plus goal, sport, session length, equipment, and injuries. Coach builds each gym day’s full workout (exercises, sets, reps, and target weights from your logged history) and shows it ready to start. Swap or regenerate a day if you want. It also suggests grip, hip, conditioning, lagging-muscle, stall, or consistency changes with a short reason and one tap to accept. Works offline with local rules.
 - **Weight** — weigh-ins, trend chart, 7-day average, progress to goal, and optional tape measurements
 - **Plan** — weekly weight milestones at the pace you pick, habit checkoffs, gym sessions this week, and awards
@@ -133,6 +133,7 @@ node tests/test_rest_notify.js
 node tests/test_bjj.js
 node tests/test_coach.js
 node tests/test_health.js
+node tests/test_billing.js
 node tests/test_mealplan.js
 node tests/test_habits.js
 node tests/test_partners.js
@@ -145,6 +146,7 @@ python3 tests/test_gym_qa.py
 python3 tests/test_barcode_scan.py
 python3 tests/run_e2e.py
 python3 tests/test_independence.py
+python3 tests/test_paywall.py
 ```
 
 `tests/test_independence.py` walks the app and fails if a request leaves the allow-list: this origin, the Supabase project in `js/config.js`, Open Food Facts, and Google Gemini (only when a key is saved).

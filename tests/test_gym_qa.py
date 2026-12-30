@@ -366,6 +366,7 @@ def check_sw():
         "./js/voice.js",
         "./js/photo.js",
         "./js/native.js",
+        "./js/billing.js",
         "./js/rest-notify.js",
         "./js/app.js",
         "./styles.css",
@@ -374,7 +375,7 @@ def check_sw():
     ]
     missing = [n for n in needed if n not in SW]
     assert not missing, missing
-    assert "pp-v23-" in SW
+    assert "pp-v24-" in SW
 
 
 def main():

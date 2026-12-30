@@ -1,0 +1,421 @@
+/* Prep & Progress — native subscription gate.
+   Web/PWA stays ungated. Phone apps require an active store subscription.
+   Talks only to window.Capacitor.Plugins.NativePurchases (@capgo/native-purchases). */
+(function (root) {
+  const CACHE_KEY = "prepProgress.billing.v1";
+  const GRACE_MS = 7 * 24 * 60 * 60 * 1000;
+  const MONTHLY_ID = "com.crucibleworks.prepprogress.monthly";
+  const YEARLY_ID = "com.crucibleworks.prepprogress.yearly";
+  const FALLBACK = {
+    monthly: { priceString: "$10.00", price: 10, period: "month" },
+    yearly: { priceString: "$75.00", price: 75, period: "year" },
+  };
+  const PLANS = {
+    monthly: { productId: MONTHLY_ID, basePlan: "monthly", label: "Monthly" },
+    yearly: { productId: YEARLY_ID, basePlan: "yearly", label: "Yearly" },
+  };
+
+  let state = {
+    ready: false,
+    checking: false,
+    entitled: false,
+    source: "",
+    products: { monthly: null, yearly: null },
+    error: "",
+    busy: "",
+    lastCheckedAt: 0,
+  };
+  let listeners = [];
+
+  function plugin() {
+    const cap = root.Capacitor;
+    return (cap && cap.Plugins && cap.Plugins.NativePurchases) || null;
+  }
+
+  function isNativeApp() {
+    const native = root.PPNative;
+    if (native && typeof native.isNative === "function") return !!native.isNative();
+    const cap = root.Capacitor;
+    if (cap && typeof cap.isNativePlatform === "function") {
+      try {
+        return !!cap.isNativePlatform();
+      } catch (err) {}
+    }
+    return false;
+  }
+
+  function gated() {
+    return isNativeApp();
+  }
+
+  function readCache() {
+    try {
+      const raw = root.localStorage && localStorage.getItem(CACHE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function writeCache(next) {
+    try {
+      if (!next) localStorage.removeItem(CACHE_KEY);
+      else localStorage.setItem(CACHE_KEY, JSON.stringify(next));
+    } catch (err) {}
+  }
+
+  function notify() {
+    listeners.forEach((fn) => {
+      try {
+        fn(snapshot());
+      } catch (err) {}
+    });
+  }
+
+  function snapshot() {
+    return {
+      ready: state.ready,
+      checking: state.checking,
+      entitled: state.entitled,
+      source: state.source,
+      products: state.products,
+      error: state.error,
+      busy: state.busy,
+      gated: gated(),
+      lastCheckedAt: state.lastCheckedAt,
+    };
+  }
+
+  function productIds() {
+    return [MONTHLY_ID, YEARLY_ID];
+  }
+
+  function isOurProduct(id) {
+    return id === MONTHLY_ID || id === YEARLY_ID;
+  }
+
+  function purchaseActive(p, now) {
+    if (!p || !isOurProduct(p.productIdentifier)) return false;
+    if (p.revocationDate) return false;
+    if (p.subscriptionState === "expired" || p.subscriptionState === "revoked") return false;
+    if (p.isActive === false) return false;
+    const t = now || Date.now();
+    if (p.expirationDate) {
+      const exp = Date.parse(p.expirationDate);
+      if (isFinite(exp) && exp <= t) return false;
+    }
+    if (p.isActive === true) return true;
+    if (p.subscriptionState === "subscribed" || p.subscriptionState === "inGracePeriod" || p.subscriptionState === "inBillingRetryPeriod") {
+      return true;
+    }
+    if (p.expirationDate && Date.parse(p.expirationDate) > t) return true;
+    const ps = String(p.purchaseState == null ? "" : p.purchaseState);
+    if (ps === "1" || ps === "PURCHASED") return true;
+    return false;
+  }
+
+  function cacheStillValid(cache, now) {
+    if (!cache || !cache.entitled) return false;
+    const t = now || Date.now();
+    if (cache.expirationDate) {
+      const exp = Date.parse(cache.expirationDate);
+      if (isFinite(exp) && exp > t) return true;
+    }
+    const checked = Number(cache.checkedAt) || 0;
+    return checked > 0 && t - checked <= GRACE_MS;
+  }
+
+  function applyCacheFallback(reason) {
+    const cache = readCache();
+    if (cacheStillValid(cache)) {
+      state.entitled = true;
+      state.source = "cache";
+      state.error = reason || "";
+      return true;
+    }
+    state.entitled = false;
+    state.source = "";
+    return false;
+  }
+
+  function rememberEntitlement(purchases) {
+    const now = Date.now();
+    const active = (purchases || []).filter((p) => purchaseActive(p, now));
+    if (!active.length) {
+      writeCache({ entitled: false, checkedAt: now });
+      state.entitled = false;
+      state.source = "store";
+      state.lastCheckedAt = now;
+      return false;
+    }
+    const best = active[0];
+    writeCache({
+      entitled: true,
+      checkedAt: now,
+      productIdentifier: best.productIdentifier,
+      expirationDate: best.expirationDate || "",
+      transactionId: best.transactionId || "",
+    });
+    state.entitled = true;
+    state.source = "store";
+    state.lastCheckedAt = now;
+    return true;
+  }
+
+  function looksFree(product) {
+    if (!product) return false;
+    if (Number(product.price) === 0) return true;
+    const s = String(product.priceString || "").toLowerCase();
+    return s === "free" || s === "$0.00" || s === "0" || /^[^0-9]*0([.,]0+)?$/.test(s);
+  }
+
+  function planKeyForProduct(product) {
+    if (!product) return "";
+    const ident = String(product.identifier || "");
+    const plan = String(product.planIdentifier || "");
+    if (ident === MONTHLY_ID || plan === MONTHLY_ID || ident === "monthly") return "monthly";
+    if (ident === YEARLY_ID || plan === YEARLY_ID || ident === "yearly") return "yearly";
+    return "";
+  }
+
+  function normalizeProducts(list) {
+    const grouped = { monthly: [], yearly: [] };
+    (list || []).forEach((p) => {
+      const key = planKeyForProduct(p);
+      if (key) grouped[key].push(p);
+    });
+    const out = { monthly: null, yearly: null };
+    ["monthly", "yearly"].forEach((key) => {
+      const rows = grouped[key];
+      if (!rows.length) return;
+      const paid = rows.filter((p) => !looksFree(p));
+      const pick = paid[0] || rows[0];
+      const trial = rows.some((p) => looksFree(p) || p.offerId);
+      const fallback = FALLBACK[key];
+      const useFallback = !pick.priceString || looksFree(pick);
+      out[key] = {
+        key: key,
+        title: pick.title || (key === "yearly" ? "Yearly" : "Monthly"),
+        priceString: useFallback ? fallback.priceString : pick.priceString,
+        price: useFallback ? fallback.price : Number(pick.price) || fallback.price,
+        currencyCode: pick.currencyCode || "USD",
+        fromStore: !useFallback,
+        trial: true,
+        productId: PLANS[key].productId,
+        basePlan: PLANS[key].basePlan,
+        raw: pick,
+      };
+    });
+    return out;
+  }
+
+  function displayPlans() {
+    const monthly = state.products.monthly || {
+      key: "monthly",
+      title: "Monthly",
+      priceString: FALLBACK.monthly.priceString,
+      price: FALLBACK.monthly.price,
+      fromStore: false,
+      trial: true,
+      productId: MONTHLY_ID,
+      basePlan: "monthly",
+    };
+    const yearly = state.products.yearly || {
+      key: "yearly",
+      title: "Yearly",
+      priceString: FALLBACK.yearly.priceString,
+      price: FALLBACK.yearly.price,
+      fromStore: false,
+      trial: true,
+      productId: YEARLY_ID,
+      basePlan: "yearly",
+    };
+    const monthlyYear = (Number(monthly.price) || 10) * 12;
+    const yearlyPrice = Number(yearly.price) || 75;
+    const save = Math.max(0, monthlyYear - yearlyPrice);
+    return { monthly: monthly, yearly: yearly, save: save };
+  }
+
+  async function loadProducts() {
+    const np = plugin();
+    if (!np || !np.getProducts) return displayPlans();
+    try {
+      const res = await np.getProducts({ productIdentifiers: productIds(), productType: "subs" });
+      state.products = normalizeProducts((res && res.products) || []);
+    } catch (err) {
+      state.error = (err && err.message) || "Could not load store prices.";
+    }
+    return displayPlans();
+  }
+
+  async function refreshEntitlement(opts) {
+    const o = opts || {};
+    if (!gated()) {
+      state.ready = true;
+      state.entitled = true;
+      state.source = "web";
+      notify();
+      return snapshot();
+    }
+    state.checking = true;
+    if (!o.silent) notify();
+    const np = plugin();
+    if (!np || !np.getPurchases) {
+      applyCacheFallback("Store billing is unavailable.");
+      state.ready = true;
+      state.checking = false;
+      notify();
+      return snapshot();
+    }
+    try {
+      if (np.isBillingSupported) {
+        const support = await np.isBillingSupported();
+        if (support && support.isBillingSupported === false) {
+          applyCacheFallback("In-app purchases are not available on this device.");
+          state.ready = true;
+          state.checking = false;
+          notify();
+          return snapshot();
+        }
+      }
+      const res = await np.getPurchases({ productType: "subs" });
+      rememberEntitlement((res && res.purchases) || []);
+      state.error = "";
+    } catch (err) {
+      applyCacheFallback((err && err.message) || "Could not reach the store.");
+    }
+    state.ready = true;
+    state.checking = false;
+    notify();
+    return snapshot();
+  }
+
+  async function purchase(planKey) {
+    const plan = PLANS[planKey];
+    const np = plugin();
+    if (!plan) throw new Error("Unknown plan.");
+    if (!np || !np.purchaseProduct) throw new Error("Store billing is not available.");
+    state.busy = planKey;
+    state.error = "";
+    notify();
+    try {
+      await np.purchaseProduct({
+        productIdentifier: plan.productId,
+        planIdentifier: plan.basePlan,
+        productType: "subs",
+        quantity: 1,
+      });
+      await refreshEntitlement({ silent: true });
+      if (!state.entitled) {
+        const res = np.getPurchases ? await np.getPurchases({ productType: "subs" }) : { purchases: [] };
+        rememberEntitlement((res && res.purchases) || []);
+      }
+      if (!state.entitled) throw new Error("The store did not confirm an active subscription.");
+    } catch (err) {
+      state.error = (err && err.message) || "Purchase was not completed.";
+      throw err;
+    } finally {
+      state.busy = "";
+      notify();
+    }
+    return snapshot();
+  }
+
+  async function restore() {
+    const np = plugin();
+    if (!np) throw new Error("Store billing is not available.");
+    state.busy = "restore";
+    state.error = "";
+    notify();
+    try {
+      if (np.restorePurchases) await np.restorePurchases();
+      await refreshEntitlement({ silent: true });
+      if (!state.entitled) throw new Error("No active subscription was found for this store account.");
+    } catch (err) {
+      state.error = (err && err.message) || "Could not restore purchases.";
+      throw err;
+    } finally {
+      state.busy = "";
+      notify();
+    }
+    return snapshot();
+  }
+
+  async function manage() {
+    const np = plugin();
+    if (!np || !np.manageSubscriptions) throw new Error("Subscription management is not available.");
+    await np.manageSubscriptions();
+  }
+
+  function shouldGate() {
+    if (!gated()) return false;
+    if (!state.ready) return true;
+    return !state.entitled;
+  }
+
+  function onChange(fn) {
+    if (typeof fn === "function") listeners.push(fn);
+  }
+
+  async function init() {
+    if (!gated()) {
+      state.ready = true;
+      state.entitled = true;
+      state.source = "web";
+      notify();
+      return snapshot();
+    }
+    const cache = readCache();
+    if (cacheStillValid(cache)) {
+      state.entitled = true;
+      state.source = "cache";
+    }
+    await loadProducts();
+    return refreshEntitlement();
+  }
+
+  function isIOS() {
+    const cap = root.Capacitor;
+    if (cap && typeof cap.getPlatform === "function") {
+      try {
+        if (cap.getPlatform() === "ios") return true;
+      } catch (err) {}
+    }
+    const ua = (root.navigator && navigator.userAgent) || "";
+    return /iPad|iPhone|iPod/.test(ua);
+  }
+
+  function termsUrl() {
+    return isIOS() ? "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/" : "./terms.html";
+  }
+
+  const api = {
+    CACHE_KEY: CACHE_KEY,
+    GRACE_MS: GRACE_MS,
+    MONTHLY_ID: MONTHLY_ID,
+    YEARLY_ID: YEARLY_ID,
+    FALLBACK: FALLBACK,
+    PLANS: PLANS,
+    plugin: plugin,
+    gated: gated,
+    shouldGate: shouldGate,
+    snapshot: snapshot,
+    displayPlans: displayPlans,
+    purchaseActive: purchaseActive,
+    cacheStillValid: cacheStillValid,
+    normalizeProducts: normalizeProducts,
+    loadProducts: loadProducts,
+    refreshEntitlement: refreshEntitlement,
+    purchase: purchase,
+    restore: restore,
+    manage: manage,
+    init: init,
+    onChange: onChange,
+    termsUrl: termsUrl,
+    isIOS: isIOS,
+    readCache: readCache,
+  };
+
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  root.PPBilling = api;
+})(typeof globalThis !== "undefined" ? globalThis : this);
