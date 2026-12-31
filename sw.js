@@ -1,5 +1,5 @@
 /* Prep & Progress service worker — cache the shell first; data and feature scripts fill in on use. */
-const VERSION = "pp-v28-2026-12-31-ui-gorgeous";
+const VERSION = "pp-v29-2026-12-31-paywall-signin";
 const SHELL = [
   "./",
   "./index.html",

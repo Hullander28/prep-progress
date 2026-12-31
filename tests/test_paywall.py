@@ -187,7 +187,16 @@ def run_engine(browser, engine_name):
     wait_app(page)
     page.evaluate(SEED)
     page.wait_for_selector("#paywall", timeout=15000)
-    page.locator("[data-act='paywall-signin-open']").click()
+    sign_in = page.locator("[data-act='paywall-signin-open']")
+    assert sign_in.is_visible()
+    assert "Already have an account? Sign in" in sign_in.inner_text()
+    box = sign_in.bounding_box()
+    assert box and box["y"] + box["height"] <= 844, box
+    sign_in.click()
+    page.wait_for_selector(".sheet", timeout=8000)
+    page.wait_for_selector("[data-act='paywall-send-otp']", timeout=8000)
+    assert page.locator("text=Email me a 6-digit code").count() >= 1
+    page.locator("[data-act='paywall-password']").click()
     page.fill("#paywall-email", "review@example.com")
     page.fill("#paywall-password", "review-pass")
     page.locator("[data-act='paywall-signin']").click()
@@ -196,6 +205,7 @@ def run_engine(browser, engine_name):
 
     page.evaluate("() => { window.__ppCompRows = [{ user_id: 'review-user', expires_at: null }]; }")
     page.locator("[data-act='paywall-signin-open']").click()
+    page.locator("[data-act='paywall-password']").click()
     page.fill("#paywall-email", "review@example.com")
     page.fill("#paywall-password", "review-pass")
     page.locator("[data-act='paywall-signin']").click()
@@ -203,6 +213,56 @@ def run_engine(browser, engine_name):
     page.evaluate("() => window.PPApp.setTab('profile')")
     page.locator("[data-act='sign-out']").click()
     page.wait_for_selector("#paywall", timeout=15000)
+    context.close()
+
+    # Email-code sign-in is the default path, and a 360x640 phone still shows Sign in
+    context = browser.new_context(viewport={"width": 360, "height": 640})
+    page = context.new_page()
+    page.add_init_script(MOCK_JS)
+    page.add_init_script(
+        """(() => {
+          window.__ppCompRows = [{ user_id: "otp-user", expires_at: null }];
+          const orig = window.fetch.bind(window);
+          window.fetch = async (url, opts) => {
+            const u = String(url);
+            if (u.includes("/auth/v1/otp")) {
+              window.__ppOtpSent = true;
+              return new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } });
+            }
+            if (u.includes("/auth/v1/verify")) {
+              return new Response(JSON.stringify({
+                access_token: "tok", refresh_token: "ref", expires_in: 3600,
+                user: { id: "otp-user", email: "family@example.com" }
+              }), { status: 200, headers: { "Content-Type": "application/json" } });
+            }
+            if (u.includes("/rest/v1/comp_access")) {
+              return new Response(JSON.stringify(window.__ppCompRows || []), {
+                status: 200, headers: { "Content-Type": "application/json" }
+              });
+            }
+            if (u.includes("supabase.co")) {
+              return new Response("[]", { status: 200, headers: { "Content-Type": "application/json" } });
+            }
+            return orig(url, opts);
+          };
+        })()"""
+    )
+    page.goto(origin + "/index.html", wait_until="domcontentloaded")
+    wait_app(page)
+    page.evaluate(SEED)
+    page.wait_for_selector("#paywall", timeout=15000)
+    sign_in = page.locator("[data-act='paywall-signin-open']")
+    box = sign_in.bounding_box()
+    assert sign_in.is_visible()
+    assert box and box["y"] + box["height"] <= 640, box
+    sign_in.click()
+    page.fill("#auth-email", "family@example.com")
+    page.locator("[data-act='paywall-send-otp']").click()
+    page.wait_for_selector("#auth-code", timeout=10000)
+    assert page.evaluate("() => window.__ppOtpSent === true")
+    page.fill("#auth-code", "123456")
+    page.locator("[data-act='paywall-verify-otp']").click()
+    page.wait_for_selector(".tabbar", timeout=15000)
     context.close()
 
     # Cancel, store error, pending, hang timeout, and a purchase that finishes after the timeout

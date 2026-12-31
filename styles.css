@@ -1989,9 +1989,16 @@ html.gym-resting .gym-rest-banner {
 }
 .paywall {
   min-height: 100dvh;
-  padding: calc(24px + var(--safe-t)) 18px calc(28px + var(--safe-b));
+  padding: calc(14px + var(--safe-t)) 16px calc(18px + var(--safe-b));
   display: flex;
   justify-content: center;
+}
+@media (max-height: 700px) {
+  .paywall { padding-top: calc(10px + var(--safe-t)); }
+  .paywall .boot-mark { width: 48px; height: 48px; }
+  .paywall h1 { font-size: 1.45rem; }
+  .paywall-points-line { display: none; }
+  .paywall .plan-card { padding: 10px 12px; }
 }
 .paywall-inner { width: min(440px, 100%); }
 .paywall h1 { margin: 8px 0 6px; letter-spacing: -0.03em; }
@@ -2026,6 +2033,13 @@ html.gym-resting .gym-rest-banner {
 .paywall-links { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 14px 0; }
 .paywall-signin-link { text-align: center; margin: 10px 0 0; }
 .paywall-signin { margin-top: 14px; }
+.paywall-signin-btn { margin-top: 10px; }
+.paywall .boot-mark { width: 56px; height: 56px; border-radius: 18px; }
+.paywall .boot-mark svg { width: 32px; height: 32px; }
+.paywall h1 { font-size: 1.7rem; margin-top: 8px; }
+.paywall .lede, .paywall-points-line { margin-bottom: 8px; }
+.paywall .plan-card { padding: 12px 14px; margin-bottom: 8px; }
+.paywall .plan-price { font-size: 1.12rem; }
 .paywall a { color: var(--accent-2); }
 
 .wellness-card .btn-row { margin-top: 8px; }

@@ -50,6 +50,8 @@ assert.ok(/complimentary-access/.test(privacy));
 
 const app = fs.readFileSync(path.join(root, "js/app.js"), "utf8");
 assert.ok(app.includes("paywall-signin"));
+assert.ok(app.includes("Already have an account? Sign in"));
+assert.ok(app.includes("paywall-send-otp"));
 assert.ok(app.includes("signInPassword"));
 assert.ok(!/reviewer@|play-review|comp-code/i.test(app));
 assert.ok(/protect_from_deletion/.test(schema));

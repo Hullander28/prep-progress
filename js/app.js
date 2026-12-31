@@ -81,6 +81,8 @@
   let foodsError = "";
   let tab = "today";
   let paywallAuth = { open: false, email: "", password: "", error: "", busy: false, noAccess: false };
+  let otpCooldownUntil = 0;
+  let otpCooldownTimer = 0;
   let dayISO = C.localISODate();
   let sheet = null; // { type, ... }
   let sheetStack = [];
@@ -289,10 +291,42 @@
   }
 
   function capturePaywallAuth() {
-    const email = document.getElementById("paywall-email");
-    const password = document.getElementById("paywall-password");
+    const email = document.getElementById("paywall-email") || document.getElementById("auth-email");
+    const password = document.getElementById("paywall-password") || document.getElementById("auth-password");
     if (email) paywallAuth.email = email.value;
     if (password) paywallAuth.password = password.value;
+  }
+  function otpCooldownLeft() {
+    return Math.max(0, Math.ceil((otpCooldownUntil - Date.now()) / 1000));
+  }
+  function startOtpCooldown() {
+    otpCooldownUntil = Date.now() + 30000;
+    clearTimeout(otpCooldownTimer);
+    const tick = () => {
+      if (otpCooldownLeft() <= 0) {
+        otpCooldownTimer = 0;
+        if (sheet && (sheet.type === "paywall-signin" || sheet.type === "sign-in")) render();
+        return;
+      }
+      if (sheet && sheet.type === "paywall-signin") render();
+      otpCooldownTimer = setTimeout(tick, 1000);
+    };
+    otpCooldownTimer = setTimeout(tick, 1000);
+  }
+  function finishPaywallSignIn(snap) {
+    authBusy = false;
+    paywallAuth.busy = false;
+    if (snap && snap.entitled) {
+      paywallAuth.open = false;
+      paywallAuth.noAccess = false;
+      dismissSheet();
+      toast("Signed in.");
+    } else {
+      paywallAuth.open = false;
+      paywallAuth.noAccess = true;
+      dismissSheet();
+    }
+    render();
   }
 
   function renderPaywall() {
@@ -349,7 +383,6 @@
     let disclose = "Payment is charged to your " + account + " when you confirm";
     if (trial) disclose += ", or when the free trial ends";
     disclose += ". The subscription renews automatically at " + esc(chosen ? chosen.priceString : "") + (selected === "yearly" ? " per year" : " per month") + " unless you cancel at least 24 hours before the end of the current period. Manage or cancel in your " + store + " subscription settings.";
-    html += '<p class="disclaimer pay-disclose">' + disclose + "</p>";
     if (snap.busy) {
       html += '<p class="pay-status" id="paywall-status" role="status">' + (snap.busy === "restore" ? "Restoring purchases…" : "Waiting for the store…") + "</p>";
     } else if (snap.notice) {
@@ -359,19 +392,10 @@
     if (snap.diagnostic) html += '<p class="tiny muted pay-diag" id="paywall-diagnostic">' + esc(snap.diagnostic) + "</p>";
     html += '<button class="btn btn-ghost btn-block" data-act="billing-restore"' + (snap.busy ? " disabled" : "") + ">" + (snap.busy === "restore" ? "Restoring…" : "Restore purchases") + "</button>";
     if (cloud && cloud.isEnabled && cloud.isEnabled()) {
-      if (paywallAuth.open) {
-        html += '<div class="card paywall-signin" id="paywall-signin"><h2>Sign in</h2>';
-        html += '<p class="hint" style="margin-top:0">Use the email and password for an account that has been granted access.</p>';
-        if (paywallAuth.error) html += '<div class="note">' + esc(paywallAuth.error) + "</div>";
-        html += '<label class="field">Email<input id="paywall-email" type="email" inputmode="email" autocomplete="email" value="' + esc(paywallAuth.email) + '"></label>';
-        html += '<label class="field">Password<input id="paywall-password" type="password" autocomplete="current-password" value="' + esc(paywallAuth.password || "") + '"></label>';
-        html += '<button class="btn btn-primary btn-block" data-act="paywall-signin"' + (paywallAuth.busy ? " disabled" : "") + ">" + (paywallAuth.busy ? "Signing in…" : "Sign in") + "</button>";
-        html += '<button class="btn btn-ghost btn-block" data-act="paywall-signin-cancel">Cancel</button></div>';
-      } else {
-        html += '<p class="paywall-signin-link"><button type="button" class="btn-text" data-act="paywall-signin-open">Sign in</button></p>';
-      }
-      if (paywallAuth.noAccess) html += '<div class="note">This account does not have complimentary access.</div>';
+      html += '<button type="button" class="btn btn-outline btn-block paywall-signin-btn" id="paywall-signin" data-act="paywall-signin-open">Already have an account? Sign in</button>';
+      if (paywallAuth.noAccess) html += '<div class="note" id="paywall-no-access">This account does not have complimentary access.</div>';
     }
+    html += '<p class="disclaimer pay-disclose">' + disclose + "</p>";
     html += '<div class="paywall-links">';
     html += '<button class="btn-text" data-act="export-backup">Export my data</button>';
     if (cloud && cloud.isSignedIn && cloud.isSignedIn()) {
@@ -1189,7 +1213,7 @@
     document.documentElement.classList.toggle("gym-resting", !!(state.gym && state.gym.rest));
     const root = document.getElementById("app");
     if (window.PPBilling && window.PPBilling.shouldGate()) {
-      root.innerHTML = renderPaywall();
+      root.innerHTML = renderPaywall() + (sheet ? renderSheet() : "");
       bindMain();
       return;
     }
@@ -3837,6 +3861,7 @@
     else if (s.type === "gym-swap") inner += (ensureGymUI() ? ensureGymUI().renderSwapSheet() : "<h2>Swap</h2>");
     else if (s.type === "gym-form") inner += (ensureGymUI() && ensureGymUI().renderFormSheet ? ensureGymUI().renderFormSheet() : "<h2>Form</h2>");
     else if (s.type === "sign-in") inner += sheetSignIn();
+    else if (s.type === "paywall-signin") inner += sheetPaywallSignIn();
     else if (s.type === "sync-conflict") inner += sheetSyncConflict();
     else if (s.type === "voice") inner += sheetVoice();
     else if (s.type === "photo") inner += sheetPhoto();
@@ -4230,6 +4255,34 @@
     }
     if (step !== "password") html += '<button class="btn btn-outline btn-block" data-act="signin-password">Use email and password</button>';
     html += '<p class="disclaimer" style="margin-top:14px">Optional. Your journal already lives on this phone, even if you skip this.</p>';
+    return html;
+  }
+
+  function sheetPaywallSignIn() {
+    const s = sheet || {};
+    const step = s.step || "otp";
+    const wait = otpCooldownLeft();
+    let html = "<h2>Sign in</h2>";
+    html += '<p class="hint" style="margin-top:0">Use the email for an account that already has access. We’ll send a 6-digit code.</p>';
+    if (s.error) html += '<div class="note" id="paywall-signin-error">' + esc(s.error) + "</div>";
+    if (step === "password") {
+      html += '<label class="field">Email<input id="paywall-email" type="email" inputmode="email" autocomplete="email" value="' + esc(s.email || paywallAuth.email || "") + '"></label>';
+      html += '<label class="field">Password<input id="paywall-password" type="password" autocomplete="current-password" value="' + esc(paywallAuth.password || "") + '"></label>';
+      html += '<button class="btn btn-primary btn-block" data-act="paywall-signin"' + (authBusy || paywallAuth.busy ? " disabled" : "") + ">" + (authBusy || paywallAuth.busy ? "Signing in…" : "Sign in") + "</button>";
+      html += '<button class="btn btn-ghost btn-block" data-act="paywall-otp">Use a 6-digit email code</button>';
+    } else if (step === "otp-code") {
+      html += '<p class="soft">Enter the 6-digit code sent to <strong>' + esc(s.email || "") + "</strong>.</p>";
+      html += '<label class="field">Code<input id="auth-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="[0-9]*" placeholder="123456"></label>';
+      html += '<button class="btn btn-primary btn-block" data-act="paywall-verify-otp"' + (authBusy ? " disabled" : "") + ">" + (authBusy ? "Checking…" : "Verify code") + "</button>";
+      html += '<button class="btn btn-ghost btn-block" data-act="paywall-send-otp"' + (authBusy || wait ? " disabled" : "") + ">" + (authBusy ? "Sending…" : wait ? "Resend in " + wait + "s" : "Resend code") + "</button>";
+      html += '<button class="btn btn-ghost btn-block" data-act="paywall-otp">Use a different email</button>';
+      html += '<button class="btn btn-outline btn-block" data-act="paywall-password">Use password instead</button>';
+    } else {
+      html += '<label class="field">Email<input id="auth-email" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" value="' + esc(s.email || paywallAuth.email || "") + '"></label>';
+      html += '<button class="btn btn-primary btn-block" data-act="paywall-send-otp"' + (authBusy || wait ? " disabled" : "") + ">" + (authBusy ? "Sending…" : wait ? "Resend in " + wait + "s" : "Email me a 6-digit code") + "</button>";
+      html += '<button class="btn btn-outline btn-block" data-act="paywall-password">Use password instead</button>';
+    }
+    html += '<button class="btn btn-ghost btn-block" data-act="paywall-signin-cancel">Cancel</button>';
     return html;
   }
 
@@ -5397,6 +5450,7 @@
       return;
     }
     if (act === "close-sheet") {
+      if (sheet && sheet.type === "paywall-signin") paywallAuth.open = false;
       dismissSheet();
       render();
       return;
@@ -6432,13 +6486,68 @@
     if (act === "paywall-signin-open") {
       paywallAuth.open = true;
       paywallAuth.error = "";
-      render();
+      paywallAuth.noAccess = false;
+      showSheet({ type: "paywall-signin", step: "otp", email: paywallAuth.email || "", error: "" });
       return;
     }
     if (act === "paywall-signin-cancel") {
       paywallAuth.open = false;
       paywallAuth.error = "";
+      dismissSheet();
       render();
+      return;
+    }
+    if (act === "paywall-otp") {
+      capturePaywallAuth();
+      showSheet({ type: "paywall-signin", step: "otp", email: (sheet && sheet.email) || paywallAuth.email || "", error: "" });
+      return;
+    }
+    if (act === "paywall-password") {
+      capturePaywallAuth();
+      showSheet({ type: "paywall-signin", step: "password", email: (sheet && sheet.email) || paywallAuth.email || "", error: "" });
+      return;
+    }
+    if (act === "paywall-send-otp") {
+      const cloud = rootCloud();
+      if (!cloud) return;
+      const input = document.getElementById("auth-email");
+      const email = ((input && input.value) || (sheet && sheet.email) || paywallAuth.email || "").trim();
+      if (otpCooldownLeft() && sheet && sheet.step === "otp-code") return;
+      authBusy = true;
+      paywallAuth.email = email;
+      sheet = Object.assign({}, sheet || { type: "paywall-signin" }, { type: "paywall-signin", email: email, error: "" });
+      render();
+      cloud
+        .sendOtp(email)
+        .then((addr) => {
+          authBusy = false;
+          startOtpCooldown();
+          showSheet({ type: "paywall-signin", step: "otp-code", email: addr, error: "" });
+        })
+        .catch((err) => {
+          authBusy = false;
+          sheet = Object.assign({}, sheet || { type: "paywall-signin" }, { type: "paywall-signin", step: (sheet && sheet.step) || "otp", email: email, error: err.message || "Could not send the code." });
+          render();
+        });
+      return;
+    }
+    if (act === "paywall-verify-otp") {
+      const cloud = rootCloud();
+      const billing = window.PPBilling;
+      if (!cloud || !billing) return;
+      const code = ((document.getElementById("auth-code") || {}).value || "").trim();
+      authBusy = true;
+      if (sheet) sheet.error = "";
+      render();
+      cloud
+        .verifyOtp(sheet && sheet.email, code)
+        .then(() => billing.refreshEntitlement({ silent: true }))
+        .then((snap) => finishPaywallSignIn(snap))
+        .catch((err) => {
+          authBusy = false;
+          if (sheet) sheet.error = err.message || "That code didn't work.";
+          render();
+        });
       return;
     }
     if (act === "paywall-signin") {
@@ -6447,26 +6556,19 @@
       if (!cloud || !billing) return;
       const email = ((document.getElementById("paywall-email") || {}).value || "").trim();
       const password = (document.getElementById("paywall-password") || {}).value || "";
-      paywallAuth = { open: true, email: email, error: "", busy: true, noAccess: false };
+      paywallAuth = { open: true, email: email, password: password, error: "", busy: true, noAccess: false };
+      authBusy = true;
+      if (sheet) sheet.error = "";
       render();
       cloud
         .signInPassword(email, password)
         .then(() => billing.refreshEntitlement({ silent: true }))
-        .then((snap) => {
-          paywallAuth.busy = false;
-          if (snap && snap.entitled) {
-            paywallAuth.open = false;
-            paywallAuth.noAccess = false;
-            toast("Signed in.");
-          } else {
-            paywallAuth.open = false;
-            paywallAuth.noAccess = true;
-          }
-          render();
-        })
+        .then((snap) => finishPaywallSignIn(snap))
         .catch((err) => {
+          authBusy = false;
           paywallAuth.busy = false;
           paywallAuth.error = err.message || "Could not sign in.";
+          if (sheet) sheet.error = paywallAuth.error;
           render();
         });
       return;
@@ -6600,7 +6702,7 @@
     }
     if (window.PPBilling) {
       window.PPBilling.onChange(() => {
-        if (paywallAuth.open) return;
+        if (paywallAuth.open || (sheet && sheet.type === "paywall-signin")) return;
         if (window.PPBilling.gated()) render();
       });
       window.PPBilling.init().then(() => {
@@ -6625,7 +6727,7 @@
       if (document.visibilityState === "hidden") writeStateNow();
       if (document.visibilityState === "visible" && window.PPBilling && window.PPBilling.gated()) {
         window.PPBilling.refreshEntitlement({ silent: true }).then(() => {
-          if (!paywallAuth.open) render();
+          if (!paywallAuth.open && !(sheet && sheet.type === "paywall-signin")) render();
         }).catch(() => {});
       }
     });
