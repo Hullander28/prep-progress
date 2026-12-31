@@ -33,4 +33,18 @@ assert.strictEqual(migrated.settings.weight, true);
 assert.strictEqual(H.availability().ok, false);
 assert.strictEqual(H.nativeReadTypes({ weight: true, steps: true, heart: true, sleep: true, workouts: true }).join(","), "weight,steps,heartRate");
 assert.strictEqual(H.TYPES.map((t) => t.id).join(","), "weight,steps,heart");
+assert.ok(H.TYPES.every((t) => t.supported));
+
+ctx.PPNative = { isNative: () => true };
+ctx.Capacitor = { getPlatform: () => "android", isNativePlatform: () => true };
+H.refreshTypeSupport();
+assert.strictEqual(H.TYPES.find((t) => t.id === "weight").supported, true);
+assert.strictEqual(H.TYPES.find((t) => t.id === "steps").supported, false);
+assert.strictEqual(H.TYPES.find((t) => t.id === "heart").supported, false);
+assert.strictEqual(H.nativeReadTypes({ weight: true, steps: true, heart: true }).join(","), "weight");
+
+ctx.Capacitor = { getPlatform: () => "ios", isNativePlatform: () => true };
+H.refreshTypeSupport();
+assert.ok(H.TYPES.every((t) => t.supported));
+assert.strictEqual(H.nativeReadTypes({ weight: true, steps: true, heart: true }).join(","), "weight,steps,heartRate");
 console.log("test_health.js ok");
