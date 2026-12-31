@@ -72,8 +72,8 @@ def main():
             page.goto(url, wait_until="networkidle")
             page.wait_for_function("() => window.PPApp && window.PPGym && window.PPApp.foods().length > 0", timeout=25000)
             page.evaluate(SEED)
-            page.wait_for_selector(".tabbar [data-tab='gym']")
-            assert page.locator(".tabbar [data-tab]").count() == 8
+            page.wait_for_selector(".tabbar [data-tab='train']")
+            assert page.locator(".tabbar [data-tab]").count() == 5
             page.wait_for_selector(".coach-home-card")
             page.locator("details.more-block summary", has_text="Progress").click()
             page.wait_for_selector("text=Body weight")

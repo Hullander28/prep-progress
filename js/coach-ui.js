@@ -273,7 +273,7 @@
       let html = '<div class="card coach-home-card compact-card"><div class="row"><h2 style="margin:0">Coach</h2>';
       html += '<button class="btn-text" data-act="goto-coach">' + (g.coach.setupComplete ? "Open" : "Set up") + "</button></div>";
       if (!g.coach.setupComplete) {
-        html += '<p class="soft" style="margin:6px 0 0">Today’s session, weekly routine, and check-in live on the Coach tab.</p>';
+        html += '<p class="soft" style="margin:6px 0 0">Today’s session, weekly routine, and check-in live under Train → Coach.</p>';
         html += "</div>";
         return html;
       }

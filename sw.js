@@ -1,5 +1,5 @@
 /* Prep & Progress service worker — cache the shell first; data and feature scripts fill in on use. */
-const VERSION = "pp-v27-2026-12-31-ui-polish";
+const VERSION = "pp-v28-2026-12-31-ui-gorgeous";
 const SHELL = [
   "./",
   "./index.html",

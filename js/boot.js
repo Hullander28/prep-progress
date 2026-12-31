@@ -49,6 +49,9 @@
     partners: ["gym", "wellness"],
     habits: ["gym", "wellness"],
     profile: ["ideas", "wellness"],
+    more: ["ideas", "wellness"],
+    train: ["gym", "coach", "wellness"],
+    progress: ["gym"],
   };
 
   const loaded = {};
