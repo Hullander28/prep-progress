@@ -72,7 +72,7 @@ def main():
             page.goto(url, wait_until="networkidle")
             page.wait_for_function("() => window.PPApp && window.PPCoach && window.PPCoachUI && window.PPApp.foods().length > 0", timeout=25000)
             page.evaluate(SEED)
-            page.wait_for_selector(".tabbar [data-tab='coach']")
+            page.wait_for_selector(".tabbar [data-tab='train']")
             page.wait_for_selector("text=Coach setup")
             page.locator("[data-act='coach-draft'][data-k='primaryGoal'][data-v='strength']").click()
             page.locator("[data-act='coach-step'][data-d='1']").click()

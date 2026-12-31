@@ -39,19 +39,21 @@
     coach: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="12" height="16" rx="2"/><path d="M9 4.2h6V7H9z"/><path d="M9 11h6M9 14.5h4"/></svg>',
     mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0"/><path d="M12 17v4"/><path d="M9 21h6"/></svg>',
     camera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.2"/></svg>',
+    more: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"><circle cx="6" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="18" cy="12" r="1.4" fill="currentColor"/></svg>',
+    heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-9.2A3.8 3.8 0 0 1 12 8a3.8 3.8 0 0 1 7 2.8C19 15.6 12 20 12 20z"/></svg>',
+    drop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 6.2 6 10.2A6 6 0 0 1 6 13.2C6 9.2 12 3 12 3z"/></svg>',
   };
 
   const TABS = [
     { id: "today", label: "Today", icon: "today" },
     { id: "journal", label: "Journal", icon: "journal" },
-    { id: "prep", label: "Prep", icon: "prep" },
-    { id: "foods", label: "Foods", icon: "foods" },
-    { id: "gym", label: "Gym", icon: "gym" },
-    { id: "coach", label: "Coach", icon: "coach" },
-    { id: "weight", label: "Weight", icon: "weight" },
-    { id: "plan", label: "Plan", icon: "plan" },
+    { id: "train", label: "Train", icon: "gym" },
+    { id: "progress", label: "Progress", icon: "weight" },
+    { id: "more", label: "More", icon: "more" },
   ];
-  const HASH_TABS = { today: 1, journal: 1, prep: 1, foods: 1, gym: 1, coach: 1, weight: 1, plan: 1 };
+  const HASH_TABS = { today: 1, journal: 1, prep: 1, foods: 1, gym: 1, coach: 1, weight: 1, plan: 1, train: 1, progress: 1, more: 1 };
+  const TRAIN_TABS = { gym: 1, coach: 1, train: 1 };
+  const PROGRESS_TABS = { weight: 1, plan: 1, progress: 1 };
   const HUNGER = [
     { id: "low", label: "Not hungry" },
     { id: "ok", label: "Satisfied" },
@@ -1113,12 +1115,19 @@
     const p = Math.max(0, Math.min(1.05, pct));
     const over = p > 1;
     const dash = (Math.min(p, 1) * c).toFixed(2) + " " + c.toFixed(2);
+    const gid = "rg" + String(size) + String(stroke) + String(color).replace(/[^a-z0-9]/gi, "");
+    const strokePaint = over ? "var(--gold)" : "url(#" + gid + ")";
     return (
       '<svg viewBox="0 0 ' +
       size +
       " " +
       size +
       '" aria-hidden="true">' +
+      '<defs><linearGradient id="' +
+      gid +
+      '" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="' +
+      color +
+      '"/><stop offset="100%" stop-color="var(--accent-2)"/></linearGradient></defs>' +
       '<circle cx="' +
       size / 2 +
       '" cy="' +
@@ -1135,7 +1144,7 @@
       '" r="' +
       r +
       '" fill="none" stroke="' +
-      (over ? "var(--gold)" : color) +
+      strokePaint +
       '" stroke-width="' +
       stroke +
       '" stroke-linecap="round" stroke-dasharray="' +
@@ -1231,15 +1240,79 @@
     bindMain();
   }
 
+  function primaryTab(id) {
+    if (TRAIN_TABS[id]) return "train";
+    if (PROGRESS_TABS[id]) return "progress";
+    if (id === "today" || id === "journal") return id;
+    return "more";
+  }
+  function resolveTab(id) {
+    if (id === "train") return "gym";
+    if (id === "progress") return "weight";
+    return id;
+  }
+  function sectionSwitch(kind) {
+    if (kind === "train") {
+      return (
+        '<div class="segmented section-switch" role="tablist" aria-label="Training">' +
+        '<button type="button" class="' +
+        (tab === "gym" ? "on" : "") +
+        '" data-act="goto-gym">Gym</button>' +
+        '<button type="button" class="' +
+        (tab === "coach" ? "on" : "") +
+        '" data-act="goto-coach">Coach</button></div>'
+      );
+    }
+    return (
+      '<div class="segmented section-switch" role="tablist" aria-label="Progress">' +
+      '<button type="button" class="' +
+      (tab === "weight" ? "on" : "") +
+      '" data-act="goto-weight">Weight</button>' +
+      '<button type="button" class="' +
+      (tab === "plan" ? "on" : "") +
+      '" data-act="goto-plan">Plan</button></div>'
+    );
+  }
+  function renderMore() {
+    const items = [
+      ["prep", "Meal prep", "Batch recipes, containers, and shopping", "prep"],
+      ["foods", "Foods", "Search, scan, and add foods", "foods"],
+      ["habits", "Water & sleep", "Daily habits and reminders", "drop"],
+      ["health", "Health sync", "Phone health data when it is available", "heart"],
+      ["meals", "Meal plan", "A few days of meals that fit your targets", "prep"],
+      ["photos", "Progress photos", "Private photos stored on this device", "camera"],
+      ["partners", "Training partners", "Share streaks with someone you trust", "coach"],
+      ["awards", "Awards", "Streaks and badges", "trophy"],
+      ["profile", "You", "Targets, look, account, and backups", "profile"],
+    ];
+    let html = topbar("More", "Prep, foods, habits, and settings.");
+    html += '<div class="more-grid">';
+    items.forEach((item) => {
+      html +=
+        '<button type="button" class="more-tile" data-act="goto-more" data-tab="' +
+        item[0] +
+        '"><span class="more-tile-icon">' +
+        (ICONS[item[3]] || ICONS.more) +
+        "</span><span><strong>" +
+        item[1] +
+        '</strong><span class="tiny muted">' +
+        item[2] +
+        "</span></span></button>";
+    });
+    html += "</div>";
+    return html;
+  }
+
   function renderTabbar() {
+    const on = primaryTab(tab);
     return (
       '<nav class="tabbar" role="tablist" aria-label="Main">' +
       TABS.map((t) => {
         return (
           '<button role="tab" aria-selected="' +
-          (tab === t.id) +
+          (on === t.id) +
           '" class="' +
-          (tab === t.id ? "on" : "") +
+          (on === t.id ? "on" : "") +
           '" data-tab="' +
           t.id +
           '">' +
@@ -1261,15 +1334,16 @@
     if (tab === "gym") {
       ensureGym();
       const ui = ensureGymUI();
-      return ui ? ui.render() : topbar("Gym", "Gym tools are unavailable.");
+      return (gymView === "home" ? sectionSwitch("train") : "") + (ui ? ui.render() : topbar("Gym", "Gym tools are unavailable."));
     }
     if (tab === "coach") {
       ensureGym();
       const ui = ensureGymUI();
-      return ui && ui.renderCoach ? ui.renderCoach() : topbar("Coach", "Coach is loading.");
+      return (coachView === "home" ? sectionSwitch("train") : "") + (ui && ui.renderCoach ? ui.renderCoach() : topbar("Coach", "Coach is loading."));
     }
-    if (tab === "weight") return renderWeight();
-    if (tab === "plan") return renderPlan();
+    if (tab === "weight") return sectionSwitch("progress") + renderWeight();
+    if (tab === "plan") return sectionSwitch("progress") + renderPlan();
+    if (tab === "more") return renderMore();
     const well = ensureWellness();
     if (well && tab === "health") return well.renderHealth();
     if (well && tab === "meals") return well.renderMeals();
@@ -1316,7 +1390,7 @@
     const gymSub = tab === "gym" && gymView && gymView !== "home";
     const coachSub = tab === "coach" && coachView && coachView !== "home";
     const wellSub = tab === "health" || tab === "meals" || tab === "photos" || tab === "partners" || tab === "habits";
-    const back = tab === "profile" || tab === "awards" || tab === "suggest" || tab === "surprise" || tab === "favorites" || tab === "scaler" || gymSub || coachSub || wellSub;
+    const back = tab === "profile" || tab === "awards" || tab === "suggest" || tab === "surprise" || tab === "favorites" || tab === "scaler" || tab === "prep" || tab === "foods" || gymSub || coachSub || wellSub;
     const awardsBtn =
       tab === "awards" || tab === "profile" || tab === "suggest" || tab === "surprise" || tab === "favorites" || tab === "scaler" || wellSub
         ? ""
@@ -1372,7 +1446,7 @@
   function applyHashTab() {
     const hashed = tabFromHash();
     if (!hashed || !state.profile) return;
-    tab = hashed;
+    tab = resolveTab(hashed);
     lastTab = hashed;
     if (hashed === "journal") journalCursor = dayISO;
     if (hashed === "gym") gymView = state.gym && state.gym.activeWorkout ? "live" : gymView === "live" && !(state.gym && state.gym.activeWorkout) ? "home" : gymView;
@@ -2064,14 +2138,12 @@
       html += "<h2>Log the next meal</h2>";
     }
     html += '<button class="btn btn-primary btn-block" data-act="log-food" data-meal="' + meal + '">Log ' + mealLabel(meal).toLowerCase() + "</button>";
-    html += '<div class="next-links">';
-    html += '<button class="btn-text" data-act="open-favorites">Favorites &amp; repeats</button>';
-    html += '<button class="btn-text" data-act="open-surprise">Surprise me</button>';
-    html += '<button class="btn-text" data-act="open-suggest">More ideas</button>';
+    html += '<div class="btn-row next-actions">';
+    html += '<button class="btn btn-ghost" data-act="open-favorites">Favorites</button>';
+    html += '<button class="btn btn-ghost" data-act="open-suggest">Meal ideas</button>';
     html += "</div>";
     if (idea) {
-      html += '<p class="tiny muted" style="margin:10px 0 6px">Fits what’s left: <strong>' + esc(idea.recipe.name) + "</strong> · " + fmtG(idea.macros.protein) + " g protein</p>";
-      html += '<button class="btn btn-ghost btn-block" data-act="log-suggest" data-id="' + esc(idea.id) + '" data-meal="' + meal + '">Log that idea</button>';
+      html += '<button class="idea-chip" data-act="log-suggest" data-id="' + esc(idea.id) + '" data-meal="' + meal + '"><span>Fits what’s left</span><strong>' + esc(idea.recipe.name) + "</strong><span>" + fmtG(idea.macros.protein) + " g protein · tap to log</span></button>";
     }
     html += "</div>";
     return html;
@@ -2914,7 +2986,7 @@
       ["basic", "Basic"],
     ];
     return (
-      '<div class="chips food-filters" role="tablist" aria-label="Food type">' +
+      '<div class="chips food-filters chip-scroll" role="tablist" aria-label="Food type">' +
       opts
         .map(([id, label]) => {
           return (
@@ -4447,9 +4519,9 @@
   function bindMain() {
     document.querySelectorAll(".tabbar [data-tab]").forEach((b) => {
       b.addEventListener("click", () => {
-        tab = b.getAttribute("data-tab");
+        tab = resolveTab(b.getAttribute("data-tab"));
         lastTab = tab;
-        writeTabHash(tab);
+        writeTabHash(tab === "gym" || tab === "weight" ? primaryTab(tab) : tab);
         try { window.scrollTo(0, 0); } catch (err) {}
         if (tab === "journal") journalCursor = dayISO;
         if (tab === "gym") {
@@ -5241,11 +5313,38 @@
       render();
       return;
     }
+    if (act === "goto-more") {
+      const next = el.getAttribute("data-tab") || "more";
+      lastTab = "more";
+      tab = next;
+      if (next === "foods") loadFoodExtras();
+      dismissSheet();
+      const bootMore = window.PPBoot;
+      if (bootMore && bootMore.ensureForTab) bootMore.ensureForTab(next).then(() => render()).catch(() => render());
+      render();
+      return;
+    }
+    if (act === "goto-weight") {
+      tab = "weight";
+      lastTab = "weight";
+      writeTabHash("progress");
+      dismissSheet();
+      render();
+      return;
+    }
+    if (act === "goto-plan") {
+      tab = "plan";
+      lastTab = "plan";
+      writeTabHash("plan");
+      dismissSheet();
+      render();
+      return;
+    }
     if (act === "goto-gym") {
       tab = "gym";
       lastTab = "gym";
       gymView = "home";
-      writeTabHash("gym");
+      writeTabHash("train");
       dismissSheet();
       render();
       return;
@@ -6634,8 +6733,8 @@
     builtinRecipes: () => builtinRecipes,
     suggestRank: (opts) => (window.PPSuggest ? window.PPSuggest.rank(opts) : null),
     setTab: (t) => {
-      tab = t;
-      writeTabHash(t);
+      tab = resolveTab(t);
+      writeTabHash(tab);
       try { window.scrollTo(0, 0); } catch (err) {}
       if (t === "journal") journalCursor = dayISO;
       if (t === "gym") gymView = state.gym && state.gym.activeWorkout ? "live" : "home";
