@@ -43,8 +43,22 @@
      Sleep, restingHeartRate, and workouts make the plugin reject the whole request. */
   const HEALTH_TYPES = ["steps", "distance", "calories", "heartRate", "weight"];
 
+  function nativePlatform() {
+    const c = cap();
+    if (c && typeof c.getPlatform === "function") {
+      try {
+        return String(c.getPlatform() || "");
+      } catch (err) {}
+    }
+    return "";
+  }
+
   function supportedHealthTypes(list) {
     const allow = { steps: 1, distance: 1, calories: 1, heartRate: 1, weight: 1 };
+    if (isNative() && nativePlatform() === "android") {
+      allow.steps = 0;
+      allow.heartRate = 0;
+    }
     const out = [];
     (list || []).forEach((t) => {
       if (allow[t] && out.indexOf(t) < 0) out.push(t);

@@ -4,12 +4,45 @@
   const C = root.PPCalc;
 
   const TYPES = [
-    { id: "weight", label: "Weigh-ins", native: "weight", supported: true },
-    { id: "steps", label: "Steps", native: "steps", supported: true },
-    { id: "heart", label: "Heart rate", native: "heartRate", supported: true },
+    { id: "weight", label: "Weigh-ins", native: "weight", supported: true, unavailable: "" },
+    { id: "steps", label: "Steps", native: "steps", supported: true, unavailable: "" },
+    { id: "heart", label: "Heart rate", native: "heartRate", supported: true, unavailable: "" },
   ];
 
+  function nativePlatform() {
+    const cap = root.Capacitor;
+    if (cap && typeof cap.getPlatform === "function") {
+      try {
+        return String(cap.getPlatform() || "");
+      } catch (err) {}
+    }
+    return "";
+  }
+
+  function androidNativeHidesActivity() {
+    const native = root.PPNative;
+    const isNative = !!(native && native.isNative && native.isNative());
+    return isNative && nativePlatform() === "android";
+  }
+
+  function refreshTypeSupport() {
+    const hide = androidNativeHidesActivity();
+    TYPES.forEach((t) => {
+      if (t.id === "steps" || t.id === "heart") {
+        t.supported = !hide;
+        t.unavailable = hide
+          ? "This Android app currently syncs weigh-ins. Steps and heart rate stay in Samsung Health."
+          : "";
+      } else {
+        t.supported = true;
+        t.unavailable = "";
+      }
+    });
+    return TYPES;
+  }
+
   function nativeReadTypes(settings) {
+    refreshTypeSupport();
     const s = settings || {};
     const read = [];
     TYPES.forEach((t) => {
@@ -28,6 +61,7 @@
   }
 
   function migrateHealth(raw) {
+    refreshTypeSupport();
     const blank = defaultHealth();
     const h = raw && typeof raw === "object" ? raw : blank;
     h.settings = Object.assign(blank.settings, h.settings || {});
@@ -137,6 +171,7 @@
   }
 
   function availability() {
+    refreshTypeSupport();
     const native = root.PPNative;
     if (native && native.healthAvailable && native.healthAvailable()) return { ok: true, via: "native" };
     return { ok: false, via: "web", message: "Samsung Health and Apple Health sync are available in the phone app. Manual entry still works here." };
@@ -144,6 +179,7 @@
 
   const api = {
     TYPES: TYPES,
+    refreshTypeSupport: refreshTypeSupport,
     nativeReadTypes: nativeReadTypes,
     defaultHealth: defaultHealth,
     migrateHealth: migrateHealth,

@@ -28,7 +28,7 @@
       html += '<div class="btn-row"><button class="btn btn-primary" data-act="water-add" data-ml="250">+250 ml</button>';
       html += '<button class="btn btn-ghost" data-act="water-add" data-ml="500">+500 ml</button></div></div>';
       const ready = root.PPHealth.readiness({ health: g.health, habits: habits, gym: g, today: iso });
-      if (ready.easeOff) html += '<p class="hint">' + esc(ready.why) + "</p>";
+      if (ready.easeOff) html += '<p class="hint wellness-hint">' + esc(ready.why) + "</p>";
       return html;
     }
 
@@ -36,7 +36,7 @@
       const g = gym();
       const health = root.PPHealth.migrateHealth(g.health);
       const avail = root.PPHealth.availability();
-      let html = host.topbar("Health sync", "Steps, heart rate, and weight from the phone app.");
+      let html = host.topbar("Health sync", "Bring phone health data into the app when it is available.");
       html += '<div class="card"><p class="soft">' + esc(avail.message || "Phone health data can fill the Weight tab and the coach’s readiness.") + "</p>";
       if (!avail.ok) html += '<p class="hint">Manual weigh-ins stay available on this device.</p>';
       else html += '<button class="btn btn-primary btn-block" data-act="health-sync">Sync now</button>';
@@ -180,7 +180,7 @@
 
     function linksCard() {
       return (
-        '<div class="card"><h2>More tools</h2><div class="gym-tool-grid">' +
+        '<div class="card"><h2>Health, meals, and more</h2><p class="hint" style="margin-top:0">These stay one tap away. Nothing here is required to log food.</p><div class="gym-tool-grid">' +
         '<button class="btn btn-outline" data-act="open-health">Health sync</button>' +
         '<button class="btn btn-outline" data-act="open-meals">Meal plan</button>' +
         '<button class="btn btn-outline" data-act="open-photos">Progress photos</button>' +

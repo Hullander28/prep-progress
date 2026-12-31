@@ -307,9 +307,12 @@
     const trial = !!(chosen && chosen.trial);
     const ios = billing && billing.isIOS && billing.isIOS();
     let html = '<div class="paywall" id="paywall"><div class="paywall-inner">';
+    html += '<div class="paywall-hero">';
     html += '<div class="boot-mark" aria-hidden="true">' + ICONS.prep + "</div>";
     html += "<h1>Prep &amp; Progress</h1>";
     html += '<p class="lede">Meal prep, training, and weight — on your phone.</p>';
+    html += '<p class="paywall-points-line">Macros, journal, meal prep, gym, and weight — in one place.</p>';
+    html += "</div>";
     if (!snap.ready || snap.checking) html += '<p class="hint">Checking your subscription…</p>';
     if (yearly) {
       html += '<button type="button" class="plan-card plan-year' + (selected === "yearly" ? " on" : "") + '" data-act="billing-select" data-plan="yearly" aria-pressed="' + (selected === "yearly") + '">';
@@ -1324,14 +1327,14 @@
       "</h1>" +
       (sub ? '<div class="sub">' + sub + "</div>" : "") +
       '</div><div class="topbar-actions">' +
-      (extra || "") +
       awardsBtn +
       (back
         ? '<button class="icon-btn" data-act="back-tab" aria-label="Back">' + ICONS.back + "</button>"
         : '<button class="icon-btn" data-act="goto-profile" aria-label="Profile and settings">' +
           ICONS.profile +
           "</button>") +
-      "</div></div>"
+      "</div></div>" +
+      (extra ? '<div class="topbar-extra">' + extra + "</div>" : "")
     );
   }
   function gymBack() {
@@ -2056,7 +2059,7 @@
       html += '<p class="soft">Nice work. Log only if you still eat, or check Coach for training.</p>';
     } else if (t) {
       html += "<h2>Next: log " + mealLabel(meal).toLowerCase() + "</h2>";
-      html += '<p class="soft">' + (leftP >= 25 ? fmtG(leftP) + " g protein still open — pick a protein-forward plate." : "You’re close on protein. Log what you eat.") + "</p>";
+      html += '<p class="soft">' + (leftP >= 25 ? fmtG(leftP) + " g protein still open. A protein-forward plate helps." : "You’re close on protein. Log what you eat.") + "</p>";
     } else {
       html += "<h2>Log the next meal</h2>";
     }
@@ -2118,7 +2121,7 @@
       html += '<div class="card meal-card"><div class="meal-head"><h2>' + m.label + "</h2>";
       html += '<button class="add-chip" data-act="log-food" data-meal="' + m.id + '" aria-label="Add to ' + m.label + '">' + ICONS.plus + "</button></div>";
       if (!items.length) {
-        html += '<p class="muted tiny">Nothing logged yet.</p>';
+        html += '<p class="muted tiny empty-meal">Nothing logged yet. Tap + to add a food.</p>';
       } else {
         items.forEach((e) => {
           html += entryRow(e, m.id, dayISO, false);
@@ -2143,10 +2146,10 @@
 
   function dateNavBtns() {
     return (
-      '<div class="date-nav">' +
-      '<button class="icon-btn sm" data-act="day-prev" aria-label="Previous day">' + ICONS.chevL + "</button>" +
-      '<button class="icon-btn sm" data-act="day-today" aria-label="Jump to today">•</button>' +
-      '<button class="icon-btn sm" data-act="day-next" aria-label="Next day">' + ICONS.chevR + "</button>" +
+      '<div class="date-nav" role="group" aria-label="Change day">' +
+      '<button class="icon-btn" data-act="day-prev" aria-label="Previous day">' + ICONS.chevL + "</button>" +
+      '<button class="date-nav-today" data-act="day-today" aria-label="Jump to today">Today</button>' +
+      '<button class="icon-btn" data-act="day-next" aria-label="Next day">' + ICONS.chevR + "</button>" +
       "</div>"
     );
   }
@@ -2246,7 +2249,7 @@
     const d = getDay(iso);
     const today = C.localISODate();
     const title = iso === today ? "Journal" : prettyDate(iso);
-    let html = topbar(title, t ? fmtKcal(Math.max(0, t.calorieTarget - tot.kcal)) + " kcal left" : "Your food story, day by day", dateNavBtns().replace(/day-prev/g, "j-prev").replace(/day-next/g, "j-next").replace(/day-today/g, "j-today"));
+    let html = topbar(title, t ? fmtKcal(Math.max(0, t.calorieTarget - tot.kcal)) + " kcal left" : "Meals and notes for this day", dateNavBtns().replace(/day-prev/g, "j-prev").replace(/day-next/g, "j-next").replace(/day-today/g, "j-today"));
     html += '<div class="fold-layout journal-fold">';
     html += renderCalendar(iso);
     html += '<div class="fold-main">';
@@ -2944,7 +2947,7 @@
   }
   function renderFoods() {
     let html = topbar("Foods", foodsCountsLine());
-    html += '<div class="search-box">' + ICONS.search + '<input type="search" id="foods-q" placeholder="Search a food, brand, or restaurant…" value="' + esc(foodsQuery) + '" autocomplete="off">';
+    html += '<div class="search-box">' + ICONS.search + '<input type="search" id="foods-q" placeholder="Search foods" value="' + esc(foodsQuery) + '" autocomplete="off">';
     html += '<button type="button" class="icon-btn sm" data-act="open-barcode" aria-label="Scan or enter a barcode">' + ICONS.barcode + "</button></div>";
     html += filterChipsHtml();
     if (foodsError) html += '<div class="note">Could not load the built-in database. You can still add custom foods or search online. ' + esc(foodsError) + "</div>";
@@ -3309,7 +3312,8 @@
     const t = targets();
     const unitW = unitLabel("w");
     const unitH = unitLabel("h");
-    let html = topbar("You", "Targets, units, and backups.");
+    let html = topbar("You", "Profile, look, and backups.");
+    html += '<p class="section-kicker">Your body</p>';
     html += '<div class="card"><h2>About you</h2><div class="grid-2">';
     html += field("Age", "p-age", p.age, "number");
     html += '<label class="field">Sex<select id="p-sex"><option value="female"' + (p.sex === "female" ? " selected" : "") + '>Female</option><option value="male"' + (p.sex === "male" ? " selected" : "") + '>Male</option><option value="other"' + (p.sex === "other" ? " selected" : "") + ">Other / prefer not to say</option></select></label>";
@@ -3325,7 +3329,8 @@
     html += '<button class="btn btn-primary btn-block" style="margin-top:14px" data-act="save-profile">Update &amp; refresh targets</button></div>';
 
     if (t) {
-      html += '<div class="card"><h2>Daily targets</h2>';
+      html += '<details class="more-block"><summary>Daily targets</summary>';
+      html += '<div class="card" style="box-shadow:none"><h2>Daily targets</h2>';
       html += '<p class="hint" style="margin-top:0">BMR ' + fmtKcal(t.bmr) + " · estimated burn " + fmtKcal(t.tdee) + " kcal. You can edit these.</p>";
       html += '<div class="grid-2">';
       html += field("Calories", "p-cal", p.manualCalories ? p.calorieTarget : t.calorieTarget, "number");
@@ -3336,9 +3341,10 @@
       html += "</div>";
       if (t.floored) html += '<div class="note">Calories were raised to a sensible floor (' + t.floor + " kcal) so the weekly pace may be a little slower than requested.</div>";
       html += '<p class="disclaimer" style="margin-top:12px">These numbers are an estimate based on the Mifflin-St Jeor equation, not medical advice. If you have a health condition, are pregnant, or have a history of disordered eating, please talk with a clinician before changing how you eat. Sources: <a href="https://pubmed.ncbi.nlm.nih.gov/2305711/" target="_blank" rel="noopener">Mifflin et al., Am J Clin Nutr. 1990</a>; food values from <a href="https://fdc.nal.usda.gov/" target="_blank" rel="noopener">USDA FoodData Central</a>.</p>';
-      html += '<button class="btn btn-ghost btn-block" data-act="save-targets">Save target edits</button></div>';
+      html += '<button class="btn btn-ghost btn-block" data-act="save-targets">Save target edits</button></div></details>';
     }
 
+    html += '<p class="section-kicker">Look and tools</p>';
     html += aiSettingsCard();
     const wellLinks = ensureWellness();
     if (wellLinks) html += wellLinks.linksCard();
@@ -3375,6 +3381,7 @@
       html += '<div class="card"><h2>Add to Home screen</h2><p class="soft tiny">On iPhone: open this app in <strong>Safari</strong>, tap the <strong>Share</strong> button, then <strong>Add to Home Screen</strong>. On Android (Chrome or Samsung Internet): menu → <strong>Add to Home screen</strong> or <strong>Install app</strong>. Needs https or localhost — not a raw file. After the first visit, it works offline.</p></div>';
     }
 
+    html += '<p class="section-kicker">Account and backup</p>';
     html += accountCard();
     html += subscriptionCard();
     html += legalCard();
@@ -3408,7 +3415,7 @@
     return Object.keys(C.ACTIVITY)
       .map((k) => {
         const a = C.ACTIVITY[k];
-        return '<option value="' + k + '"' + (sel === k ? " selected" : "") + ">" + a.label + " — " + a.hint + "</option>";
+        return '<option value="' + k + '"' + (sel === k ? " selected" : "") + ">" + a.label + "</option>";
       })
       .join("");
   }
@@ -3422,7 +3429,8 @@
       body +=
         '<div class="onboard-hero"><div class="boot-mark" style="margin-bottom:18px">' +
         ICONS.prep +
-        "</div><h1>Prep &amp; Progress</h1><p class=\"lede\">Meal-prep macros, a food journal, and small weekly steps — friendly, offline, and on your phone.</p></div>";
+        "</div><h1>Prep &amp; Progress</h1><p class=\"lede\">Log meals, train, and watch the week add up — calm, offline, and easy on your phone.</p>" +
+        '<ul class="onboard-points"><li>See calories and protein left for today</li><li>Log food in a tap, by voice, or with a barcode</li><li>Train with Gym, Coach, and BJJ when you want them</li></ul></div>';
       body += '<button class="btn btn-primary btn-block" data-onb="next">Let’s get started</button>';
     } else if (s === 1) {
       body += "<h1>About you</h1><p class=\"lede\">We’ll use this to estimate energy needs. You can change it anytime.</p>";
@@ -3773,7 +3781,7 @@
   function sheetLogFood() {
     const q = sQuery();
     let html = "<h2>Log a food</h2>" + mealSelect(sheet.meal || "breakfast");
-    html += '<div class="search-box" style="margin-top:10px">' + ICONS.search + '<input type="search" id="sheet-q" placeholder="Search a food, brand, or restaurant…" value="' + esc(q) + '" autocomplete="off">';
+    html += '<div class="search-box" style="margin-top:10px">' + ICONS.search + '<input type="search" id="sheet-q" placeholder="Search foods" value="' + esc(q) + '" autocomplete="off">';
     html += '<button type="button" class="icon-btn sm" data-act="open-barcode" aria-label="Scan or enter a barcode">' + ICONS.barcode + "</button></div>";
     html += filterChipsHtml();
     html += '<div id="sheet-results">';
