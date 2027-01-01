@@ -14,6 +14,10 @@
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-b: 0px;
   --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: 0px;
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: 0px;
+  --safe-r: env(safe-area-inset-right, 0px);
   --font: ui-rounded, "Segoe UI", "Nunito Sans", Roboto, "Helvetica Neue", system-ui, sans-serif;
   /* Default: Terracotta light (also used before JS paints) */
   --bg: #F4EDE4;
@@ -574,7 +578,6 @@ input:focus, select:focus, textarea:focus {
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
 .segmented {
   display: flex;
   background: var(--card-2);
@@ -957,7 +960,7 @@ html.kb-open .fab {
 .topbar-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .icon-btn.sm { width: 36px; height: 36px; border-radius: 12px; }
 .date-nav { display: flex; gap: 4px; }
-.linkish, .btn-text {
+.btn-text {
   background: none;
   border: 0;
   color: var(--accent-2);
@@ -1446,7 +1449,7 @@ article.card + article.card, .card + article.card, article.card + .card { margin
   .topbar .icon-btn { width: 40px; height: 40px; border-radius: 12px; }
   .topbar .icon-btn.sm { width: 32px; height: 32px; }
   .topbar .icon-btn svg { width: 18px; height: 18px; }
-  .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  .grid-2 { grid-template-columns: 1fr; }
   .rings { grid-template-columns: 1fr; justify-items: center; }
   .ring-wrap svg { width: 128px; height: 128px; }
   .macro-col { width: 100%; }
@@ -1947,8 +1950,6 @@ html.gym-resting .gym-rest-banner {
 .more-block[open] { padding-bottom: 16px; }
 .compact-card { padding-top: 14px; padding-bottom: 14px; }
 .next-card h2 { margin-bottom: 6px; }
-.next-links { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 8px; }
-.next-links .btn-text { min-height: 44px; }
 .coach-week-pick { display: grid; gap: 8px; margin-top: 10px; }
 .coach-day-pick { display: grid; grid-template-columns: 42px 1fr; gap: 8px; align-items: center; }
 .coach-day-pick .lbl { font-weight: 750; color: var(--muted); }
@@ -2031,7 +2032,6 @@ html.gym-resting .gym-rest-banner {
 .pay-status { margin: 0 0 10px; font-weight: 650; }
 .pay-diag { margin: 0 0 12px; word-break: break-word; }
 .paywall-links { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 14px 0; }
-.paywall-signin-link { text-align: center; margin: 10px 0 0; }
 .paywall-signin { margin-top: 14px; }
 .paywall-signin-btn { margin-top: 10px; }
 .paywall .boot-mark { width: 56px; height: 56px; border-radius: 18px; }
@@ -2165,16 +2165,14 @@ html.gym-resting .gym-rest-banner {
 }
 .more-block[open] > summary::after { transform: rotate(225deg); }
 .onboard-hero { justify-content: center; padding-bottom: 18px; }
-.onboard-points,
-.paywall-points {
+.onboard-points {
   list-style: none;
   margin: 18px 0 0;
   padding: 0;
   display: grid;
   gap: 8px;
 }
-.onboard-points li,
-.paywall-points li {
+.onboard-points li {
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 14px;
@@ -2332,4 +2330,103 @@ html[data-theme="dark"] .card {
 @media (max-width: 393px) {
   .tabbar button { font-size: 0.7rem; }
   .tabbar button svg { width: 21px; height: 21px; }
+}
+
+/* ---- Motion, tap response, and layout stability ---- */
+html {
+  touch-action: manipulation;
+}
+a, button, [data-act], [data-tab], [data-onb], .chip, .more-tile, .food-row, .entry, .cal-day, .plan-card, .idea-chip, .habit, .add-chip {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.shell {
+  padding-left: max(16px, var(--safe-l));
+  padding-right: max(16px, var(--safe-r));
+}
+.tabbar {
+  padding-left: max(4px, var(--safe-l));
+  padding-right: max(4px, var(--safe-r));
+}
+.paywall, .onboard {
+  padding-left: max(16px, var(--safe-l));
+  padding-right: max(16px, var(--safe-r));
+}
+.shell.tab-enter {
+  animation: tab-in 0.18s ease;
+}
+@keyframes tab-in {
+  from { opacity: 0.78; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.btn, .icon-btn, .fab, .tabbar button, .more-tile, .chip, .plan-card, .food-row, .entry, .cal-day, .idea-chip, .segmented button, .add-chip, .recent-main, .habit {
+  transition: transform 0.12s ease, opacity 0.12s ease;
+}
+.tabbar button:active,
+.more-tile:active,
+.chip:active,
+.plan-card:active,
+.food-row:active,
+.entry:active,
+.cal-day:active,
+.idea-chip:active,
+.segmented button:active,
+.add-chip:active,
+.habit:active,
+.btn-text:active {
+  transform: scale(0.98);
+  opacity: 0.88;
+}
+.segmented button,
+.cal-day,
+.cal-head input[type="date"],
+.coach-day-kinds .chip,
+.gym-suggest-line,
+.gym-edit-grid input {
+  min-height: var(--tap);
+}
+.cal-head {
+  grid-template-columns: var(--tap) 1fr var(--tap) auto;
+}
+.cal-head .icon-btn.sm {
+  width: var(--tap);
+  height: var(--tap);
+}
+.is-placeholder .ph {
+  display: block;
+  border-radius: 10px;
+  background: var(--card-2);
+}
+.ph-title { height: 18px; width: 42%; margin-bottom: 12px; }
+.ph-line { height: 14px; width: 78%; margin-bottom: 14px; }
+.ph-btn { height: 48px; width: 100%; border-radius: 16px; }
+.gym-today-card.is-placeholder,
+.wellness-card.is-placeholder { min-height: 148px; }
+@media (max-width: 360px) {
+  .shell { padding-left: max(12px, var(--safe-l)); padding-right: max(12px, var(--safe-r)); }
+  .topbar .icon-btn,
+  .topbar .icon-btn.sm,
+  .date-nav .icon-btn,
+  .date-nav-today {
+    width: var(--tap);
+    height: var(--tap);
+    min-height: var(--tap);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shell.tab-enter,
+  .sheet,
+  .backdrop,
+  .boot-mark,
+  .fab,
+  .btn,
+  .icon-btn,
+  .tabbar button,
+  .more-tile,
+  .chip,
+  .plan-card {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
 }

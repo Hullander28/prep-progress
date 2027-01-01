@@ -69,7 +69,14 @@
   }
 
   function haystack(f) {
-    return ((f && f.name) || "") + " " + ((f && f.brand) || "") + " " + ((f && f.barcode) || "");
+    const raw = ((f && f.name) || "") + " " + ((f && f.brand) || "") + " " + ((f && f.barcode) || "");
+    if (f && f._qRaw === raw) return f._q;
+    const n = raw.toLowerCase();
+    if (f) {
+      f._qRaw = raw;
+      f._q = n;
+    }
+    return n;
   }
 
   function servingPortion(food) {
@@ -134,7 +141,7 @@
         if (scored.length >= Math.min(20, limit)) break;
         continue;
       }
-      const n = haystack(f).toLowerCase();
+      const n = haystack(f);
       let ok = true;
       for (let w = 0; w < words.length; w++) {
         if (!n.includes(words[w])) {

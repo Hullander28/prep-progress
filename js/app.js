@@ -150,6 +150,8 @@
   let gymDraft = { goal: "recomp", sport: "", days: 4, equipment: "gym", q: "", muscle: "all", libEq: "all", libGoal: "all", libSport: "all", plateTarget: "", bar: "", trendEx: "bench" };
   let gymUI = null;
   let restLoop = 0;
+  let paintedTab = "";
+  let clicksBound = false;
 
   function defaultState() {
     return {
@@ -248,14 +250,6 @@
   let syncNudge = false;
   let authBusy = false;
   let signedInViaLinkNote = false;
-
-  function isStandaloneApp() {
-    try {
-      if (window.navigator && window.navigator.standalone) return true;
-      if (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) return true;
-    } catch (err) {}
-    return false;
-  }
 
   function iphoneSignInNote() {
     return (
@@ -669,7 +663,14 @@
     return foods.concat(state.customFoods || []);
   }
   function findFood(id) {
-    return allFoods().find((f) => f.id === id) || null;
+    for (let i = 0; i < foods.length; i++) {
+      if (foods[i] && foods[i].id === id) return foods[i];
+    }
+    const custom = state.customFoods || [];
+    for (let i = 0; i < custom.length; i++) {
+      if (custom[i] && custom[i].id === id) return custom[i];
+    }
+    return null;
   }
   function searchFoods(q, limit, kind) {
     if (!kind && foodsFilter === "recent") kind = "all";
@@ -782,7 +783,6 @@
       .trim();
   }
   function prettyDate(iso) {
-
     const d = new Date(iso + "T12:00:00");
     return d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
   }
@@ -1243,8 +1243,12 @@
           .join("") +
         "</div>"
       : "";
+    const tabChanged = paintedTab !== tab;
+    paintedTab = tab;
     root.innerHTML =
-      '<div class="shell" data-tab="' +
+      '<div class="shell' +
+      (tabChanged ? " tab-enter" : "") +
+      '" data-tab="' +
       tab +
       '">' +
       renderTab() +
@@ -2207,8 +2211,10 @@
     }
     const gymUiToday = ensureGymUI();
     if (gymUiToday) html += gymUiToday.todayCard();
+    else html += '<div class="card gym-today-card compact-card is-placeholder" aria-hidden="true"><div class="ph ph-title"></div><div class="ph ph-line"></div><div class="ph ph-btn"></div></div>';
     const wellToday = ensureWellness();
     if (wellToday) html += wellToday.todayCards();
+    else html += '<div class="card wellness-card compact-card is-placeholder" aria-hidden="true"><div class="ph ph-title"></div><div class="ph ph-line"></div><div class="ph ph-btn"></div></div>';
 
     const d = getDay(dayISO);
     MEALS.forEach((m) => {
@@ -2247,19 +2253,6 @@
       '<button class="date-nav-today" data-act="day-today" aria-label="Jump to today">Today</button>' +
       '<button class="icon-btn" data-act="day-next" aria-label="Next day">' + ICONS.chevR + "</button>" +
       "</div>"
-    );
-  }
-  function macroRow(name, val, tgt, color) {
-    const pct = tgt ? val / tgt : 0;
-    return (
-      '<div class="macro-item">' +
-      ringSVG(pct, color, 44, 5) +
-      "<div><div class=\"name\">" +
-      name +
-      '</div><div class="val">' +
-      fmtG(val) +
-      (tgt != null ? "<span class=\"muted\"> / " + tgt + " g</span>" : " g") +
-      "</div></div></div>"
     );
   }
   function macroRowLeft(name, val, tgt, color) {
@@ -2387,20 +2380,6 @@
     html += "</details>";
     html += "</div></div>";
     return html;
-  }
-  function statBox(lbl, val, n, tgt, color) {
-    const pct = tgt ? Math.max(0, Math.min(1, n / tgt)) : 0;
-    return (
-      '<div class="stat"><div class="lbl">' +
-      esc(lbl) +
-      '</div><div class="val" style="font-size:1.05rem">' +
-      val +
-      '</div><div class="bar"><span style="width:' +
-      (pct * 100).toFixed(0) +
-      "%;background:" +
-      color +
-      '"></span></div></div>'
-    );
   }
   function chipRow(kind, list, current) {
     return (
@@ -2850,11 +2829,6 @@
     toastUndo = null;
     toastMsg = "";
     toast(list.length > 1 ? "Removed " + list.length + " items." : "Removed.");
-  }
-  function favoriteSnapFromEntry(e) {
-    const F = window.PPFavorites;
-    if (!F || !e) return null;
-    return F.snapshot(e);
   }
   function setFavorites(next, on) {
     state.favorites = next;
@@ -4569,32 +4543,42 @@
   }
 
   /* ---------- Events ---------- */
+  function onTabBarClick(b) {
+    tab = resolveTab(b.getAttribute("data-tab"));
+    lastTab = tab;
+    writeTabHash(tab === "gym" || tab === "weight" ? primaryTab(tab) : tab);
+    try { window.scrollTo(0, 0); } catch (err) {}
+    if (tab === "journal") journalCursor = dayISO;
+    if (tab === "gym") {
+      if (state.gym && state.gym.activeWorkout && gymView === "home") gymView = "live";
+      if (!(state.gym && state.gym.activeWorkout) && gymView === "live") gymView = "home";
+    }
+    if (tab === "coach") coachView = "home";
+    if (tab === "foods") loadFoodExtras();
+    dismissSheet();
+    const boot = window.PPBoot;
+    if (boot && boot.ensureForTab) boot.ensureForTab(tab).then(() => render()).catch(() => render());
+    render();
+  }
+  function bindClicks() {
+    if (clicksBound) return;
+    const root = document.getElementById("app");
+    if (!root) return;
+    clicksBound = true;
+    root.addEventListener("click", (ev) => {
+      const tabBtn = ev.target.closest && ev.target.closest(".tabbar [data-tab]");
+      if (tabBtn && root.contains(tabBtn)) {
+        onTabBarClick(tabBtn);
+        return;
+      }
+      const el = ev.target.closest && ev.target.closest("[data-act]");
+      if (!el || !root.contains(el)) return;
+      ev.stopPropagation();
+      handleAct(el.getAttribute("data-act"), el, ev);
+    });
+  }
   function bindMain() {
-    document.querySelectorAll(".tabbar [data-tab]").forEach((b) => {
-      b.addEventListener("click", () => {
-        tab = resolveTab(b.getAttribute("data-tab"));
-        lastTab = tab;
-        writeTabHash(tab === "gym" || tab === "weight" ? primaryTab(tab) : tab);
-        try { window.scrollTo(0, 0); } catch (err) {}
-        if (tab === "journal") journalCursor = dayISO;
-        if (tab === "gym") {
-          if (state.gym && state.gym.activeWorkout && gymView === "home") gymView = "live";
-          if (!(state.gym && state.gym.activeWorkout) && gymView === "live") gymView = "home";
-        }
-        if (tab === "coach") coachView = "home";
-        if (tab === "foods") loadFoodExtras();
-        dismissSheet();
-        const boot = window.PPBoot;
-        if (boot && boot.ensureForTab) boot.ensureForTab(tab).then(() => render()).catch(() => render());
-        render();
-      });
-    });
-    document.querySelectorAll("[data-act]").forEach((el) => {
-      el.addEventListener("click", (ev) => {
-        ev.stopPropagation();
-        handleAct(el.getAttribute("data-act"), el, ev);
-      });
-    });
+    bindClicks();
     const foodsQ = document.getElementById("foods-q");
     if (foodsQ) {
       foodsQ.addEventListener("input", () => {
@@ -4808,13 +4792,7 @@
     if (state.gym && state.gym.rest) startRestLoop();
   }
   function bindResults(box) {
-    if (!box) return;
-    box.querySelectorAll("[data-act]").forEach((el) => {
-      el.addEventListener("click", (ev) => {
-        ev.stopPropagation();
-        handleAct(el.getAttribute("data-act"), el, ev);
-      });
-    });
+    return box;
   }
   function updateLogPreview() {
     const box = document.getElementById("s-preview");
@@ -6642,6 +6620,7 @@
   async function init() {
     state = loadState();
     applyTheme();
+    bindClicks();
     try {
       window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
         if ((state.settings || {}).theme === "system") applyTheme();

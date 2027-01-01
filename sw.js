@@ -1,5 +1,5 @@
 /* Prep & Progress service worker — cache the shell first; data and feature scripts fill in on use. */
-const VERSION = "pp-v29-2026-12-31-paywall-signin";
+const VERSION = "pp-v30-2027-01-01-cleanup";
 const SHELL = [
   "./",
   "./index.html",
@@ -49,6 +49,7 @@ const FEATURES = [
   "./js/voice.js",
   "./js/photo.js",
   "./data/import-template.csv",
+  "./data/recipes.json",
 ];
 
 self.addEventListener("install", (event) => {

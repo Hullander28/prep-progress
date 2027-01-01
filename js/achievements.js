@@ -112,14 +112,6 @@
     return C.toISODate(d);
   }
 
-  function weeklyCurrentAndBest(weekSet, thisWeek) {
-    return currentAndBestStreak(
-      weekSet,
-      thisWeek,
-      // reuse daily helper with 7-day steps by encoding weeks as pseudo-dates already spaced 7 days
-    );
-  }
-
   // Build a set of "week keys" that are ISO Mondays, then walk back 7 days at a time.
   function weekStreak(weekSet, thisWeek) {
     const dates = Array.from(weekSet).filter(Boolean).sort();

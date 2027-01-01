@@ -47,6 +47,8 @@ def assert_hit(hit, allowed, label):
 
 
 def run_image_tests(page, results, prefix):
+    page.wait_for_function("() => window.PPBoot && window.PPBoot.ensure", timeout=20000)
+    page.evaluate("() => window.PPBoot.ensure('capture')")
     page.wait_for_function("() => window.PPScan && window.PPScan.decodeBlob", timeout=20000)
     # Warm ZXing (BarcodeDetector may or may not be present)
     page.evaluate("() => window.PPScan.loadZXing && window.PPScan.loadZXing()")
