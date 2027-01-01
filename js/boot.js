@@ -82,6 +82,12 @@
     }, Promise.resolve());
   }
 
+  function loadCore() {
+    const mods = CORE.slice(0, -1);
+    const app = CORE[CORE.length - 1];
+    return Promise.all(mods.map(loadScript)).then(function () { return loadScript(app); });
+  }
+
   function ensure(group) {
     if (!GROUPS[group]) return Promise.resolve();
     if (pending[group]) return pending[group];
@@ -104,12 +110,9 @@
   }
 
   function warmFeatures() {
-    const idle = root.PPUtil && root.PPUtil.idle ? root.PPUtil.idle : function (fn) { setTimeout(fn, 1); };
-    idle(function () {
-      ensureAll().then(function () {
-        if (root.PPApp && root.PPApp.render) root.PPApp.render();
-      }).catch(function () {});
-    }, 800);
+    ensureForTab("today").then(function () {
+      if (root.PPApp && root.PPApp.render) root.PPApp.render();
+    }).catch(function () {});
   }
 
   root.PPBoot = {
@@ -120,7 +123,7 @@
     groups: GROUPS,
   };
 
-  loadList(CORE).then(function () {
+  loadCore().then(function () {
     warmFeatures();
   }).catch(function (err) {
     const app = document.getElementById("app");

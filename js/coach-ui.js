@@ -230,18 +230,6 @@
       return html;
     }
 
-    function todayBits(pick) {
-      let html = "";
-      if (!pick) return html;
-      html += '<p class="soft" style="margin:8px 0">' + esc(pick.why) + "</p>";
-      if (pick.day && pick.day.exercises) {
-        html += '<p class="tiny muted">' + pick.day.exercises.length + " exercises";
-        if (pick.day.durationMin) html += " · ~" + pick.day.durationMin + " min";
-        html += "</p>";
-      }
-      return html;
-    }
-
     function todayCard() {
       const g = gym();
       const iso = C.localISODate();

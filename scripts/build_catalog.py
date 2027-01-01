@@ -23,12 +23,13 @@ from collections import defaultdict
 from datetime import date
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[1]
 BRANDED_ZIP = Path("/tmp/usda/branded_csv.zip")
 BRANDED_PREFIX = "FoodData_Central_branded_food_csv_2026-10-29/"
 SURVEY_ZIP = Path("/tmp/usda/survey_json.zip")
-FOODS_JSON = Path("/workspace/macro_app/data/foods.json")
-OUT_GROCERY = Path("/workspace/macro_app/data/grocery.json")
-OUT_RESTAURANTS = Path("/workspace/macro_app/data/restaurants.json")
+FOODS_JSON = ROOT / "data" / "foods.json"
+OUT_GROCERY = ROOT / "data" / "grocery.json"
+OUT_RESTAURANTS = ROOT / "data" / "restaurants.json"
 
 NID_KCAL = "1008"
 NID_KCAL_ATWATER_G = "2047"

@@ -23,7 +23,8 @@ SR_ZIP = Path("/tmp/usda/sr_legacy.zip")
 FF_ZIP = Path("/tmp/usda/foundation_apr.zip")
 SR_DIR = Path("/tmp/usda/sr/FoodData_Central_sr_legacy_food_csv_2018-04")
 FF_DIR = Path("/tmp/usda/ff/FoodData_Central_foundation_food_csv_2026-04-30")
-OUT = Path("/workspace/macro_app/data/foods.json")
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "data" / "foods.json"
 
 # USDA nutrient ids
 NID_KCAL = "1008"

@@ -141,30 +141,6 @@
       );
     }
 
-    function heroCard() {
-      const g = gym();
-      const iso = C.localISODate();
-      const streak = G.gymStreak(g, iso);
-      const weekStart = C.addDaysISO(iso, -((new Date(iso + "T12:00:00").getDay() + 6) % 7));
-      const done = G.weekSessions(g, weekStart);
-      const target = (g.plan && g.plan.active && g.plan.daysPerWeek) || 0;
-      const pct = target ? Math.min(100, Math.round((done / target) * 100)) : done ? 100 : 0;
-      const planned = G.plannedDayFor(g.plan, iso);
-      let html = '<div class="card gym-hero">';
-      html += '<div class="gym-hero-kicker">' + (G.isTrainingDay(g, iso) ? "Training day" : "Rest day") + "</div>";
-      html += "<h2>" + (g.plan ? esc(g.plan.name) : "Build your week") + "</h2>";
-      html += '<p class="soft" style="margin:0 0 10px">' + (planned ? "Today: " + esc(planned.name) : g.plan ? "No session scheduled today." : "Pick a goal or sport and we’ll suggest sessions you can start.") + "</p>";
-      html += '<div class="gym-hero-stats">';
-      html += '<div><div class="lbl">This week</div><div class="val">' + done + (target ? " / " + target : "") + "</div></div>";
-      html += '<div><div class="lbl">Streak</div><div class="val">' + streak.current + "</div></div>";
-      html += '<div><div class="lbl">Sessions</div><div class="val">' + streak.sessions + "</div></div>";
-      html += "</div>";
-      html += '<div class="bar gym-hero-bar"><span style="width:' + pct + '%"></span></div>';
-      html += '<div class="tiny muted" style="margin-top:6px">' + (target ? pct + "% of this week’s plan" : "Log a session to start the week") + "</div>";
-      html += "</div>";
-      return html;
-    }
-
     function renderHome() {
       const g = gym();
       const iso = C.localISODate();
@@ -2011,12 +1987,6 @@
           const box = document.getElementById("gym-lib-list");
           if (!box) return;
           box.innerHTML = libraryListHtml();
-          box.querySelectorAll("[data-act]").forEach((btn) => {
-            btn.addEventListener("click", (ev) => {
-              ev.stopPropagation();
-              handle(btn.getAttribute("data-act"), btn);
-            });
-          });
         });
       }
       let saveTimer = 0;
